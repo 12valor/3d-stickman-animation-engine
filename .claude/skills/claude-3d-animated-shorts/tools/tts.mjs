@@ -3,7 +3,8 @@
 // env: VOICE (default Ninh Đôn), SPEED (0.7–1.2, default 1.2), MODEL (default eleven_v3)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-const KEY = process.env.ELEVENLABS_API_KEY || readFileSync(join(process.env.HOME, '.config/elevenlabs/key'), 'utf8').trim();   // env first
+import { homedir } from 'node:os';
+const KEY = process.env.ELEVENLABS_API_KEY || readFileSync(join(homedir(), '.config/elevenlabs/key'), 'utf8').trim();
 const VOICE = process.env.VOICE || 'aN7cv9yXNrfIR87bDmyD';
 const S = JSON.parse(readFileSync('script.json', 'utf8')).lines;
 const LINES = S.map((l) => l.vo), LEAD = 0.3, text = LINES.join(' ');
