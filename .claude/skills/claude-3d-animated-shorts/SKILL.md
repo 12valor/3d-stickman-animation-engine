@@ -5,20 +5,20 @@ description: Make vertical (9:16) animated story Shorts with real 3D cartoon cha
 
 # Claude 3D Animated Shorts
 
-The workflow comes from mromidev/claude-animated-shorts (see `upstream-2d/SKILL-2d.md`): topic, then script, then voice, then shot plan, then stills, then renders. Everything here runs in **true 3D**. Characters are rigged models built by `engine/stickrig.js`, not billboards. The look and story formula follow the RicksClips YouTube channel.
+The workflow comes from mromidev/claude-animated-shorts (see `upstream-2d/SKILL-2d.md`). Use the local three.js renderer, the 3D rigs in `engine/stickrig.js`, and the scene and timing interfaces in `engine/main.js` or a project-specific scene. Use original stories, staging and performances suited to the brief.
 
-## 1. Story (RicksClips formula)
-Story-first explainers did 9–33 M views on the channel. Pure question-hook explainers got 0.1–0.3 M.
-1. State an odd act as a fact in line 1. Show the consequence in the first 3 s.
-2. Give context: why they were there.
-3. A doubter mocks it with one funny quoted line.
-4. The hero replies, short and stubborn.
-5. Early evidence favours the doubters. Time ticks.
-6. The disaster or turn hits the doubter.
-7. The science in one line with a real number, then one everyday analogy.
-8. Cut the last line mid-sentence ("… then…") so it loops back into line 1.
+## Choose a workflow
 
-Target 35–45 s, about 4 words per second. Skits can be 10 s: setup, mistake, reaction.
+- **Existing Office Click demo:** Render the fixed 10-second silent skit with the project README command. Keep its existing scene and timing. Skip the script, voice, captions and sound passes unless requested. For demo edits, review the changed shots and playback before export.
+- **New short:** Use the requested language, duration, audience and audio requirements. Write the script or on-screen copy, map the beats, test the opening in motion, review a rough cut, then render the final. For a new scene, set its own duration and timing and expose `window.ready`, `window.DUR` and `window.frame(seconds)` for `engine/render.cjs`. The skit flag plays the stock 10-second Office Click demo. The default rail example also has its own scripted timing and captions.
+
+## 1. Story
+1. Open on a visible action or surprising result. Make the subject and stakes clear in roughly the first three seconds.
+2. Give only the context needed to follow the cause and effect. Show the decisive action, hold long enough for the reaction to register, and land the payoff.
+3. For true stories, keep a source beside each consequential claim. Verify names, dates, numbers and quotations. Use clearly framed dramatization for invented dialogue and qualify disputed claims. Use figures or analogies when they clarify the story.
+4. Test the end against the opening. Use a loop if it reads naturally and preserves the meaning of the payoff.
+
+Use the requested runtime. For a narrated short with no specified length, start around 35–45 seconds and time an actual read in the requested language. Trim the script if it rushes the action or crowds the captions.
 
 ## 2. Characters (`engine/stickrig.js`, options on `SR.build({...})`)
 These values were approved line by line against reference frames.
@@ -44,14 +44,16 @@ Review the cast on `viewer.html` before any render. You can orbit, zoom, change 
 
 ## 4. Shots
 Write each shot as `shot(t0, (t) => { …pose people…; look(camPos, target, fov); })`.
-- Every shot moves a little: push in, pan or rise.
-- Use 2–3.5 s shots. Over-the-shoulder inserts carry screen content (canvas textures).
+- Before building, make a compact beat list with the timestamp or spoken cue, the visible action and reaction, the framing or camera move, and any caption or sound cue. Use it to check that every major beat reads in the picture and that the intended props and poses are feasible with the local rigs.
+- Keep the subject and focal point readable at phone size. Let one camera move cover several beats when they share a location. Ease to a slow drift for a reaction or caption and carry visible motion through the beat with an eyeline change, weight shift, prop movement, or environmental motion.
+- Plan the incoming and outgoing action at each edit. Cut during a gesture, pan, or reveal and continue its screen direction and approximate speed in the next view. For larger changes in angle or place, use a brief foreground pass or overlap while both views are still moving. Animate on a shared episode clock so poses, camera speed and effects carry through the edit without duplicate frames or a motionless tail.
+- Use a few story-relevant props to establish place and scale. Preview the hook in motion and check a representative frame per lighting setup before rendering the whole short.
 - Coworkers react with `face(c, 'wide')`, a head turn (`yawTo`) and "!" bubbles.
 - People stand at standing desks: chairs are hidden in skits.
 - Long pieces such as a tie lean with the belly.
 
 ### Director's shot plan (used in the skit)
-Never keep one framing for long. Every shot gets a size, an angle and a motivated move:
+The Office Click demo uses these moves:
 1. **Establish:** crane down from a high corner, 24–28 mm. Show where everyone sits.
 2. **Hero:** low angle, 38 mm, slow push-in, shallow DOF.
 3. **OTS insert:** shoulder in the foreground, the screen sharp, the cursor creeping.
@@ -62,21 +64,30 @@ Never keep one framing for long. Every shot gets a size, an angle and a motivate
 Set DOF per shot with `post.bokeh.uniforms.focus/aperture`. Check stills at the start, middle and end of each move.
 
 ## 5. Voice, captions, render
-```bash
-cd <work>; node tools/tts.mjs                # ElevenLabs: voice_raw.mp3 + timing_raw.json (ELEVENLABS_API_KEY)
-python3 tools/fit.py --target 40             # tempo ≤ ×1.3 + pause before the end line (long videos)
-CAP_Y=0.8 python3 tools/captions.py          # word-by-word captions → cap/overlay.mov (move them off screen UI)
-XQ="&viewer=1&skit=1" node engine/render.cjs out/video.mp4 1080 1920 30
-ffmpeg -i out/video.mp4 -i cap/overlay.mov -i voice.wav … overlay + amix + loudnorm -14
-```
-`render.cjs out.mp4 W H fps t1 t2 …` writes stills only. Look at them before every full render.
+
+- Use supplied narration or record it locally if available. Use the optional ElevenLabs tool `tools/tts.mjs` only when credentials are configured and its voice and language suit the brief. `tools/fit.py` takes `voice_raw.mp3` and `timing_raw.json` from the working directory. Pass the actual target duration and review the resulting speech and timing.
+- If voice is optional and unavailable, use timed text with the action and deliver a caption-led cut. If voice is required, keep the caption-led cut as a preview and label the missing narration. Time spoken words from the actual take. For a silent cut, time text to readable visual beats.
+- Use one caption layer. Render it in the scene, or composite `cap/overlay.mov` from `tools/captions.py` when the project uses its `timing.json` input. Check spelling, glyph coverage and phone readability. Keep text away from faces, key props and Shorts controls.
+- If the brief calls for sound, cue a few meaningful effects to visible actions, leave room for pauses and keep music and ambience below narration. Use original or licensed audio and keep credits with the episode.
+- Give each featured effect a cause, a contact frame and a decay. For example, a splash follows water contact, throws droplets along arcs and leaves ripples. Layer the splash transient with a quieter water tail. Bridge edits with shared ambience or a short sound that leads into the next shot. Keep the voice clear and save the strongest impact for the payoff.
+- Render the new scene with `engine/render.cjs` using its page and query settings. Keep one Chrome render job active at a time. For a standard Shorts export, use 1080 × 1920 at 30 fps unless the brief calls for different settings. Appending timestamps to the render command writes stills only.
 
 On Windows, follow the project README's PowerShell render command. Use `engine/render.cjs` for stills and video so its headless Chrome launch requests the high-performance GPU for WebGL. On this laptop, that selects the NVIDIA RTX 3050. FFmpeg encodes the resulting frames on the CPU with `libx264`.
 
 ## 6. QA checklist
+- [ ] Check stills at each key beat and immediately around important cuts. Include a full-body view when contact or scale matters.
+- [ ] Play across every edit, then step through roughly a quarter second on either side. Check for repeated frames, stopped poses, abrupt speed changes, wrong screen direction, and effects that pop in or vanish. Scan the encoded export for freezes as well as checking the movement by eye.
+- [ ] Watch the rough cut muted for story clarity. If it has audio, listen for sync, level and clean edits. Verify that focus, lighting, motion and framing hold through transitions and the ending or loop.
 - [ ] Heads are the same size and the outline is visible at the farthest shot.
 - [ ] Nothing floats: buttons, ties, pockets and hats seen from the side.
 - [ ] No hat clips through a head. Mittens sit on the wrists.
 - [ ] Frame luma is about 100–130. The heads are the brightest thing in frame.
 - [ ] Captions never cover screen UI or faces.
-- [ ] Every voice line has a matching action on screen.
+- [ ] Each important line or caption has a visible story beat. Captions appear when viewers need the information.
+- [ ] Play the final MP4 and use `ffprobe` to confirm dimensions, frame rate, duration and expected audio streams. Treat missing frames, wrong timing, unreadable captions and unintended clipping or intersections as defects. Record any unresolved issue with its timestamp.
+
+## Workflow references
+
+Adapted planning and QA ideas from [NurMohammadDuari's V1.1](https://github.com/NurMohammadDuari/ricksclips-animation-skill/tree/d90c1b952320f0fe94e3bbe78fccb5d0028dbf51) (CC BY 4.0) and [dunghieu2510's V1.2](https://github.com/dunghieu2510/RicksClips_Animation_Skill_V1.2/tree/9ea2e15ae4e14ca40e117c58993f3ac49e1127d1) (MIT) for this project's renderer. Their automated checks target their own plans, scene metadata and reference footage. Use the local checklist for this engine.
+
+The longer camera moves draw on a [third-party camera study of Ricks Clips shorts](https://github.com/NurMohammadDuari/ricksclips-animation-skill/blob/d90c1b952320f0fe94e3bbe78fccb5d0028dbf51/RicksClips_Skill_V1.1/CB_RULES.md). For motion matches and overlapping sound, see [Adobe’s guide to match cuts](https://www.adobe.com/creativecloud/video/discover/match-cut.html).

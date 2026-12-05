@@ -239,6 +239,7 @@ export function buildWorld(scene) {
     const m = oval(splash, 0, 0, 0, .024, .036, .024, 0xb8e6db);
     drops.push({ m, a, d, phase: rand() });
   }
+  const splashTimes = [.44, 3.08, 4.65, 5.17];
   const rings = [];
   for (let i = 0; i < 6; i++) {
     const m = new T.Mesh(new T.RingGeometry(.95, 1, 64), new T.MeshBasicMaterial({ color: 0xaad8bc, transparent: true, depthWrite: false, side: T.DoubleSide }));
@@ -280,16 +281,21 @@ export function buildWorld(scene) {
       m.material.opacity = (s === 0 ? .42 : .36) * (1 - p);
     }
 
-    // Peak splash bursts at u=1.65 (t=4.65s) and u=2.17 (t=5.17s) to match audio splashes.
-    const burst = s === 1 ? 1 + .95 * Math.exp(-Math.pow((u - 1.65) / .28, 2)) + .45 * Math.exp(-Math.pow((u - 2.17) / .25, 2)) : .22;
-    splash.visible = s === 1 || (s === 0 && u > .35 && u < 1.35);
-    const cx = s === 0 ? .65 : 1.35;
+    // Each droplet has a ballistic arc whose launch is tied to the Foley cue.
+    const event = splashTimes.findLastIndex(at => t >= at);
+    const age = t - splashTimes[event];
+    splash.visible = isSwamp && age < .78;
+    const strength = [.22, .57, 1, .53][event] ?? 0;
+    const cx = event === 0 ? .55 : 1.35;
     for (const { m, a, d, phase } of drops) {
-      const p = (t * (s === 1 ? 2.1 : 1.3) + phase) % 1;
-      const spread = s === 1 ? 1.25 : .55;
-      m.position.set(cx + Math.cos(a) * p * d * spread, -.06 + 4 * p * (1 - p) * d * .65 * burst, Math.sin(a) * (.22 + p * d * spread));
-      const sz = (.022 * (1 - p) + .009) * (s === 1 ? 1.05 : .65);
-      m.scale.set(sz, sz * 1.35, sz);
+      const flight = age - phase * .13;
+      const height = flight * (1.25 + d * 2.7) * strength - 4.9 * flight * flight;
+      m.visible = flight >= 0 && height > 0;
+      const spread = flight * d * strength * 2.5;
+      m.position.set(cx + Math.cos(a) * spread, -.06 + height, Math.sin(a) * (.22 + spread));
+      const sz = .011 + .008 * d * strength;
+      m.scale.set(sz, sz * (1.45 + Math.abs(height)), sz);
+      m.rotation.z = Math.cos(a) * flight;
     }
   };
 }

@@ -54,18 +54,30 @@ for at, notes in [(0,[73.42,110,146.83]),(6,[65.41,98,130.81]),(9,[58.27,87.31,1
     for i,f in enumerate(notes):
         e=(1-np.exp(-x/.22))*np.clip((x[-1]-x)/.43,0,1)
         add(at,.019*e*(np.sin(2*np.pi*f*x)+.24*np.sin(2*np.pi*f*2.003*x)),(i-1)*.35)
-for at in [0.1,3,6,9,12]:
-    boom(at,51 if at==12 else 63,.12 if at==12 else .089)
+for at, freq, gain in [(3.08, 63, .072), (4.65, 57, .06), (9.10, 78, .043), (12, 51, .12)]:
+    boom(at, freq, gain)
+
+# Short, panned swells begin before the visual handoff and decay into the next shot.
+for index, cut in enumerate([3, 6, 9, 12]):
+    x = time(.58)
+    swell = np.sin(np.pi * x / .58)**2
+    air = noise(x, 170 + index * 40, 1450 + index * 280)
+    add(cut - .29, (.018 + .008 * (index == 3)) * air * swell, (-1)**index * .32)
 splash(.44,.034)
+splash(3.08,.065)
 for at in [3.22,3.67,4.20]:
     x=time(.28)
     tone = np.sin(2*np.pi*(160*x+140*x*x)+1.8*np.sin(2*np.pi*35*x))
-    add(at,.055*(tone+.32*noise(x,420,2100))*env(x,.03,.087),.32)
+    add(at,.056*(tone+.53*noise(x,420,2100))*env(x,.018,.098),.32)
+    add(at+.055,.025*noise(x,700,3100)*env(x,.006,.048),-.18)
 splash(4.65,.11)
 splash(5.17,.046)
-for at in [9.38,10.02,10.16,10.3,10.44,10.58,10.72,10.86]:
+for at in [9.22,10.05,10.21,10.36,10.50,10.63,10.76,10.88]:
     x=time(.085)
     add(at,.044*(noise(x,750,3400)+np.sin(2*np.pi*620*x))*env(x,.001,.011),.23)
+for freq in [920, 1380]:
+    x = time(.28)
+    add(10.88, .016*np.sin(2*np.pi*freq*x)*env(x,.002,.056),.12)
 for i,f in enumerate([293.66,349.23,440]):
     x=time(2)
     add(12.05+.13*i,.028*np.sin(2*np.pi*f*x)*env(x,.018,.67),.32*(i-1))
