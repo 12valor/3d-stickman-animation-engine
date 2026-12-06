@@ -1,5 +1,9 @@
 node_modules/
-engine/out/
+# New directories inside the engine are local unless they belong to its shared code.
+/engine/*/
+!/engine/assets/
+!/engine/film/
+!/engine/production/
 engine/assets/rigs/*.glb
 engine/assets/horse/*.glb
 engine/film/*.ttf

@@ -1,10 +1,23 @@
-# Office Click
+# 3D Stickman Animation Engine
 
-A local Claude Code starter project for the upstream 10-second office skit. The preview is a silent vertical MP4 at 540 × 960 and 24 fps.
+A local three.js animation engine with Office Click as its starter scene. The bundled preview is a silent 10-second vertical MP4 at 540 × 960 and 24 fps.
 
 ## Open the project
 
+**Antigravity** · Open the repository root and follow the [Windows setup guide](ANTIGRAVITY.md). The workspace skill is included at `.agents/skills/3d-stickman-animation-engine/SKILL.md`.
+
 Open this folder in Claude Code, or run `claude` from it. The project skill is `.claude/skills/claude-3d-animated-shorts/SKILL.md` relative to this folder. Ask Claude to use the skill to change the skit's camera moves, cast, or poses. The skit and its shot timeline live in `engine/main.js` inside the skill folder. Search for `DOLLY ZOOM` to find the end of the timeline.
+
+## Where episodes live
+
+The Git repository holds the reusable engine, shared assets, skills and project guides. Create each episode in the local productions workspace, which defaults to `%USERPROFILE%\Stickman Productions` on Windows. Set `STICKMAN_PRODUCTIONS_DIR` to use another location outside the checkout.
+
+```powershell
+$engine = '.claude/skills/claude-3d-animated-shorts/engine'
+$episode = node "$engine/production/new-episode.cjs" my-short
+```
+
+Put the scene code and timeline in that episode’s `scene` folder and write exports and QA into its `renders` folder. Keep narration and private inputs alongside those folders. Both render entry points enforce external output paths.
 
 ## Render the starter scene on Windows
 
@@ -22,10 +35,10 @@ Run the following in PowerShell from the repository root. If your Chrome install
 $engine = '.claude/skills/claude-3d-animated-shorts/engine'
 $env:CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 $env:XQ = '&viewer=1&skit=1'
-node "$engine/render.cjs" out/office-click.mp4 540 960 24
+node "$engine/render.cjs" office-click.mp4 540 960 24
 ```
 
-The new render is written to `engine/out/office-click.mp4` inside the skill folder. The copy in the project root is the supplied preview. The included skit uses no voice service or API key.
+The new render defaults to `%USERPROFILE%\Stickman Productions\starter\office-click.mp4`. The bundled skit is silent and needs no voice service or API key.
 
 The Windows renderer launches headless Chrome with the high-performance GPU preference for WebGL. On this laptop, Chrome uses the NVIDIA RTX 3050 Laptop GPU for the 3D scene. FFmpeg encodes the MP4 on the CPU with `libx264`.
 

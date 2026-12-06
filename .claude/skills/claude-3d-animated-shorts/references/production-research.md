@@ -1,5 +1,7 @@
 # Office Click production research and baseline audit
 
+The episode paths below describe the checkout at the time of the audit. Production files now live in a separate local workspace.
+
 ## Channel sample
 
 On December 5, 2026, I took the first 20 distinct Shorts shown in the default order of each official channel's Shorts tab. This is a recent convenience sample. I checked YouTube's individual watch metadata and reviewed the 40 portrait images selected by the channel feed. YouTube serves these as `frame0.jpg` posters. Their name alone does not establish an exact timecode. The public player checks below provide separate evidence about actual opening frames. No channel footage or imagery is included in this project. [Ricks Clips Shorts](https://www.youtube.com/@RicksClips3000/shorts), [Zack D. Films Shorts](https://www.youtube.com/@zackdfilms/shorts).

@@ -1,0 +1,16 @@
+# The repository root holds engine infrastructure. Episode workspaces live elsewhere.
+/*/
+!/.agents/
+!/.claude/
+!/.github/
+
+/*.mp4
+/*.webm
+/*.mov
+/*.mp3
+/*.wav
+/*.flac
+/*.srt
+__pycache__/
+.env
+.env.*

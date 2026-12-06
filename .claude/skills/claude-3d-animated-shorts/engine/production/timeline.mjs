@@ -35,7 +35,7 @@ export function validateProduction(plan) {
   }
   const totalFrames = frameCount(plan);
   if (!Number.isSafeInteger(totalFrames) || totalFrames <= 0) error('duration', 'Duration and frame rate must yield a positive safe frame count');
-  if (!string(plan.page)) error('page', 'Expected an engine-relative scene page');
+  if (!string(plan.page)) error('page', 'Expected a scene page relative to the episode plan');
   if (!Object.hasOwn(PROFILES, plan.profile)) error('profile', 'Unknown production profile');
   if (!MODES.includes(plan.mode)) error('mode', 'Unknown storytelling mode');
 

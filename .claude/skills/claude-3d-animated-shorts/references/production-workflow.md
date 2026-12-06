@@ -25,7 +25,7 @@ The skill directs the story and builds the episode. Three.js runs the scene, the
 | Voiceover | Supply aligned narration in the plan and pass the WAV mix with `--audio`. An episode with no required voice can be exported without narration. |
 | Preview and final | `--preview` fits the planned aspect inside a 768-pixel long edge. Omit it for the plan resolution. `--quality draft\|standard\|master` controls compression. |
 
-The plan uses inclusive start frames and exclusive end frames. Use the schema and tests in `engine/production` and the included TUP-Visayas plan as a working sample. Human or agent judgment still selects the story, builds bespoke sets, resolves exact hand contact and approves composition.
+The plan uses inclusive start frames and exclusive end frames. Use the [timeline schema](../engine/production/SCHEMA.md) and tests in `engine/production`. Human or agent judgment still selects the story, builds bespoke sets, resolves exact hand contact and approves composition.
 
 ## Commands on Windows
 
@@ -33,38 +33,39 @@ Run these from the repository root after the normal asset and npm setup in the r
 
 ```powershell
 $engine = '.claude/skills/claude-3d-animated-shorts/engine'
-$plan = "$engine/tup/upgrade.json"
 $runner = "$engine/production/render-production.cjs"
+$episode = node "$engine/production/new-episode.cjs" my-short
+$plan = "$episode/scene/plan.json"
+$mix = "$episode/mix.wav"
 $env:CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 
 # Report available compute and encoding capabilities.
 node $runner --hardware
 
-# Rank candidate openings and print a shot proposal from visual beats.
-node "$engine/production/plan.cjs" tup/upgrade/story.json
+# After authoring the story and plan in the episode's scene folder:
+node "$engine/production/plan.cjs" "$episode/scene/story.json"
 
 # Verify the production timeline and declared assets.
 node $runner $plan --validate
 
-# Rebuild sound from the existing, aligned TUP narration files.
-python tup/upgrade/mix.py
-$mix = 'tup/upgrade/mix.wav'
+# Build a mix using the episode's frame cues and aligned narration.
+python "$engine/production/audio.py" $plan $mix --voice "$episode/narration-aligned.wav"
 
 # Full running animatic and final.
-node $runner $plan tup/upgrade/preview.mp4 --preview --audio $mix
-node $runner $plan tup/upgrade/final.mp4 --audio $mix
+node $runner $plan "$episode/renders/preview.mp4" --preview --audio $mix
+node $runner $plan "$episode/renders/final.mp4" --audio $mix
 
 # Regenerate just this shot at preview resolution, using its plan ID.
-node $runner $plan tup/upgrade/preview.mp4 --preview --shots monday --audio $mix
+node $runner $plan "$episode/renders/preview.mp4" --preview --shots opening --audio $mix
 
 # Rerun a standalone verification.
-node "$engine/production/qa.cjs" $plan tup/upgrade/final.mp4
+node "$engine/production/qa.cjs" $plan "$episode/renders/final.mp4"
 
 # Run the module regressions.
-node --test "$engine/production/production.test.mjs" "$engine/production/acting.test.mjs" "$engine/production/render-utils.test.cjs"
+node --test "$engine/production/production.test.mjs" "$engine/production/acting.test.mjs" "$engine/production/render-utils.test.cjs" "$engine/production/workspace.test.cjs"
 ```
 
-For a new episode replace the sample plan, scene page, mix and output paths. Run `python "$engine/production/audio.py" $plan mix.wav --voice narration-aligned.wav` to assemble the generic synthetic or file-backed sound cues. File-backed cue paths are relative to the plan. Use original or licensed recordings and record their provenance. The TUP mix uses a custom score and original procedural sounds tuned to the comedy.
+For an existing episode, point `$episode` at its folder and skip the creation command. Set `page` in your plan to the HTML file relative to the plan. Keep the entry page and its JS and visual assets in the `scene` folder. Set the import map to load Three.js from `/node_modules/three` and import the shared rig and production modules from `/stickrig.js` and `/production/`. The local renderer mounts the episode source directory under `/__episode__/`. The audio mixer resolves file-backed cues relative to the plan. Use original or licensed recordings and record their provenance. For a silent episode, omit the audio arguments.
 
 Use `woosh`, `ding`, `shine` and `pop` by name in `tracks.audio`. The shared mixer reads the supplied recordings from `engine/production/sounds`, even when the episode lives in a different folder. A custom mixer can load those same FLAC files. These recordings were supplied by the user. Choose cue length, level and placement to fit the action and narration.
 
@@ -74,7 +75,7 @@ Use `woosh`, `ding`, `shine` and `pop` by name in `tracks.audio`. The shared mix
 
 For a fresh narration, run the existing `tools/tts.mjs` helper from a directory containing your episode's `script.json`. It outputs `voice_raw.mp3` and `timing_raw.json`. Set `VOICE`, `LANG_CODE` and `MODEL` for your take. The helper reads the ElevenLabs key from the configured environment or the local user profile. Adjust clip timing and align words before mixing. The scoring command supports a `seed` with `subject`, `action`, `question`, `consequence` and `payoff` when you need its five opening drafts. Put scored options in `hooks` and rerun it to see the ranking.
 
-The renderer caches JPEGs per frame beneath `engine/out/frame-cache`. An interrupted capture resumes at missing frames. Selecting shots rebuilds only those frame ranges in the matching cache. If other ranges are absent, run the regular command afterward to fill them. Changes to the plan, engine sources, assets or capture resolution select a fresh cache. The runner decodes and validates the completed MP4 and writes a JSON report and a shot contact sheet next to it. Keep one GPU capture active per machine. Chrome renders the scene using WebGL and FFmpeg handles encoding and audio.
+The workspace defaults to `%USERPROFILE%\Stickman Productions`. Set `STICKMAN_PRODUCTIONS_DIR` to change it. Both locations must be outside the Git checkout. The renderer caches JPEGs in `.frame-cache` under that workspace. An interrupted capture resumes at missing frames. Selecting shots rebuilds only those frame ranges in the matching cache. If other ranges are absent, run the regular command afterward to fill them. Changes to the plan, scene, engine sources, assets or capture resolution select a fresh cache. The runner decodes and validates the completed MP4 and writes a JSON report and a shot contact sheet next to it. Keep one GPU capture active per machine. Chrome renders the scene using WebGL and FFmpeg handles encoding and audio.
 
 ## Review rubric
 

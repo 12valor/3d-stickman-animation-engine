@@ -6,9 +6,9 @@ const { parseArgs } = require('node:util');
 const { spawnSync } = require('node:child_process');
 const { frameSelection, dimensions } = require('./render-utils.cjs');
 const { run, inspectMedia } = require('./qa.cjs');
+const { engine, mount, outsideRepository, productionHome, fileWithin } = require('./workspace.cjs');
 
-const engine = path.resolve(__dirname, '..');
-const excluded = new Set(['out', 'node_modules', '.git']);
+const excluded = new Set(['out', 'renders', 'node_modules', '.git', '.frame-cache']);
 
 function hashSources(hash, directory) {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -38,7 +38,7 @@ async function main() {
     },
   });
   if (values.hardware) return hardware();
-  const [planFile, output] = positionals.map(value => path.resolve(value));
+  const [planFile, output] = positionals.map(value => outsideRepository(value));
   if (!planFile || (!output && !values.validate) || positionals.length > 2) {
     throw new Error('Usage: node production/render-production.cjs plan.json output.mp4 [--preview] [--quality draft|standard|master] [--shots id,id] [--audio mix.wav]');
   }
@@ -48,13 +48,13 @@ async function main() {
   const validation = validateProduction(plan);
   for (const diagnostic of validation.warnings) console.warn(`${diagnostic.path}: ${diagnostic.message}`);
   if (!validation.ok) throw new Error(validation.errors.map(error => `${error.path}: ${error.message}`).join('\n'));
-  const page = path.resolve(engine, plan.page);
-  if (!page.startsWith(engine + path.sep) || !page.endsWith('.html') || !fs.existsSync(page)) throw new Error('Production page must exist under the engine directory');
+  const episode = path.dirname(planFile);
+  const page = fileWithin(episode, plan.page);
+  if (!page || !page.endsWith('.html')) throw new Error('Production page must exist next to the episode plan or in one of its subdirectories');
   for (const assets of Object.values(plan.assets || {})) {
     for (const asset of Array.isArray(assets) ? assets : []) {
       if (!asset?.path) continue;
-      const file = path.resolve(engine, asset.path);
-      if (!file.startsWith(engine + path.sep) || !fs.existsSync(file)) throw new Error('Missing or invalid declared asset ' + asset.path);
+      if (!fileWithin(episode, asset.path) && !fileWithin(engine, asset.path)) throw new Error('Missing or invalid declared asset ' + asset.path);
     }
   }
   if (values.validate) {
@@ -72,15 +72,17 @@ async function main() {
   const selected = frameSelection(plan.shots, values.shots?.split(',').map(id => id.trim()).filter(Boolean) || []);
   const hash = createHash('sha256').update(source).update(JSON.stringify([width, height, process.env.CHROME, process.env.LOOK, process.env.STYLE, process.env.XQ]));
   hashSources(hash, engine);
-  const directory = path.join(engine, 'out', 'frame-cache', hash.digest('hex').slice(0, 24));
+  hashSources(hash, episode);
+  const directory = outsideRepository(path.join(productionHome(), '.frame-cache', hash.digest('hex').slice(0, 24)));
   const { totalFrames } = validation;
   const pattern = path.join(directory, 'frame-%06d.jpg');
   const complete = () => Array.from({ length: totalFrames }, (_, index) => index).every(index =>
     fs.existsSync(path.join(directory, `frame-${String(index).padStart(6, '0')}.jpg`)));
   if (selected.length || !complete()) {
-    run(process.execPath, [path.join(engine, 'render.cjs'), 'out/production.mp4', String(width), String(height), String(plan.fps)], {
+    run(process.execPath, [path.join(engine, 'render.cjs'), 'production.mp4', String(width), String(height), String(plan.fps)], {
       cwd: engine,
-      env: { ...process.env, PAGE: path.relative(engine, page).split(path.sep).join('/'), FRAME_CACHE: directory, FRAME_TOTAL: String(totalFrames), FRAME_RANGES: JSON.stringify(selected) },
+      env: { ...process.env, PAGE: mount + '/' + path.relative(episode, page).split(path.sep).map(encodeURIComponent).join('/'), EPISODE_ROOT: episode,
+        FRAME_CACHE: directory, FRAME_TOTAL: String(totalFrames), FRAME_RANGES: JSON.stringify(selected) },
       stdio: 'inherit',
     });
   } else console.log('Reusing ' + totalFrames + ' cached frames');

@@ -1,0 +1,17 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const { productionHome, outsideRepository } = require('./workspace.cjs');
+
+try {
+  const [name] = process.argv.slice(2);
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name || '')) throw new Error('Usage: node production/new-episode.cjs episode-name');
+  const home = productionHome();
+  const episode = outsideRepository(path.join(home, name));
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(episode);
+  for (const directory of ['scene', 'renders']) fs.mkdirSync(path.join(episode, directory));
+  console.log(episode);
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

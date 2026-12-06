@@ -1,14 +1,14 @@
 # Production timeline schema
 
-`tup/upgrade.json` is the complete worked example. Plan times use frames except for `duration` and any raw alignment input. Every range is half-open `[start, end)`. At 30 FPS a 15-second plan ends at boundary 450, and frame 449 is the last frame rendered.
+Plans live with the episode scene in the external productions workspace. Plan times use frames except for `duration` and any raw alignment input. Every range is half-open `[start, end)`. At 30 FPS a 15-second plan ends at boundary 450, and frame 449 is the last frame rendered.
 
 | Field | Contract |
 | --- | --- |
 | `duration`, `fps`, `width`, `height` | Duration in seconds with integer FPS and pixel dimensions. The frame count is `Math.round(duration * fps)`. |
-| `page` | Engine-relative HTML entry point implementing the existing deterministic render interface. |
+| `page` | Episode HTML entry point, relative to the plan file. For example, `index.html` next to `plan.json`. |
 | `profile`, `mode` | Select values from `PROFILES` and `MODES` in `director.mjs`. |
 | `narration` | Text, optional source and provider metadata, and `words` and/or `phrases` with `text`, `start`, and `end`. An optional `emphasis` boolean marks a caption word for highlighting. |
-| `assets` | Arrays of `environments`, `characters`, and `props`, each with a globally unique `id` and an optional engine-relative `path`. Scene-built assets can use an ID alone. |
+| `assets` | Arrays of `environments`, `characters`, and `props`, each with a globally unique `id` and an optional file `path`. Paths are checked relative to the plan or shared engine. Scene-built assets can use an ID alone. |
 | `beats` | Ordered, contiguous `{id,start,end}` rows covering the film. Describe narrative purpose, emotion, attention target, visible action, expression, prop interaction, environment state, continuity, and motivated transition. Optional `shot` links to a shot ID. |
 | `shots` | Ordered, contiguous `{id,start,end,environment}` rows covering the film. Optional `beat` or `beats` links to visual beats. `characters`, `props`, `target` and `attention` refer to asset IDs. `framing`, `movement`, and `transition` describe the treatment. |
 | `tracks` | Arrays `animation`, `camera`, `vfx`, `audio`, and `captions`. Every event has an `id`, `start`, `end` and can explicitly reference `shot`, `beat`, and `target`. A shot-linked event must fit inside that shot. |

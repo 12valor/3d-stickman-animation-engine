@@ -1,11 +1,15 @@
 // node render.cjs [out.mp4] [w] [h] [fps] [still-seconds...]
 const http = require('http'), fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const puppeteer = require('puppeteer-core');
-const ROOT = __dirname, [, , OUT = 'out/preview.mp4', w = '960', h = '540', fps = '24', ...stills] = process.argv;
+const { outsideRepository, productionHome, resolveRenderRequest } = require('./production/workspace.cjs');
+const [, , OUT = 'preview.mp4', w = '960', h = '540', fps = '24', ...stills] = process.argv;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json' };
 const CHROME = process.env.CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(f => fs.existsSync(f));
 (async () => {
-  const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (!f.startsWith(ROOT + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
+  const episode = process.env.EPISODE_ROOT && outsideRepository(process.env.EPISODE_ROOT);
+  const output = process.env.FRAME_CACHE ? null : outsideRepository(path.isAbsolute(OUT) ? OUT : path.resolve(productionHome(), 'starter', OUT));
+  const frameCache = process.env.FRAME_CACHE && outsideRepository(process.env.FRAME_CACHE);
+  const srv = http.createServer((q, r) => { const f = resolveRenderRequest(q.url, episode); if (!f) { r.writeHead(404); return r.end(); }
     r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => srv.once('listening', resolve).once('error', reject));
   const port = srv.address().port;
@@ -25,8 +29,8 @@ const CHROME = process.env.CHROME || ['C:/Program Files/Google/Chrome/Applicatio
   await page.waitForFunction('window.ready', { timeout: 30000 }).catch(error => {
     throw new Error(failures.join('\n') || error.message);
   });
-  if (process.env.FRAME_CACHE) {
-    const directory = process.env.FRAME_CACHE;
+  if (frameCache) {
+    const directory = frameCache;
     const total = Math.round((await page.evaluate(() => window.DUR)) * +fps);
     if (total !== +process.env.FRAME_TOTAL) throw new Error('Scene duration disagrees with the production plan');
     const adapter = await page.evaluate(() => {
@@ -53,18 +57,18 @@ const CHROME = process.env.CHROME || ['C:/Program Files/Google/Chrome/Applicatio
     console.log(`Captured ${frames.length} of ${total} frames`);
     return;
   }
-  fs.mkdirSync(path.join(ROOT, path.dirname(OUT)), { recursive: true });
+  fs.mkdirSync(path.dirname(output), { recursive: true });
   if (stills.length) {
-    for (const s of stills) { const d = await page.evaluate(t => window.frame(t), +s); fs.writeFileSync(path.join(ROOT, path.dirname(OUT), `still-${s}.jpg`), Buffer.from(d.split(',')[1], 'base64')); }
+    for (const s of stills) { const d = await page.evaluate(t => window.frame(t), +s); fs.writeFileSync(path.join(path.dirname(output), `still-${s}.jpg`), Buffer.from(d.split(',')[1], 'base64')); }
   } else {
     const dur = await page.evaluate(() => window.DUR), n = Math.round(dur * +fps), t0 = Date.now();
-    const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', fps, '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', path.join(ROOT, OUT)]);
+    const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', fps, '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', output]);
     const done = new Promise((resolve, reject) => {
       ff.on('error', reject);
       ff.on('close', code => code === 0 ? resolve() : reject(new Error('FFmpeg exited with code ' + code)));
     });
     for (let f = 0; f < n; f++) { const d = await page.evaluate(t => window.frame(t), f / +fps); if (!ff.stdin.write(Buffer.from(d.split(',')[1], 'base64'))) await new Promise(r => ff.stdin.once('drain', r)); if (f % 24 === 0) process.stdout.write(`\r${f}/${n}`); }
-    ff.stdin.end(); await done; console.log(`\n${n} frames in ${((Date.now() - t0) / 1000).toFixed(0)}s -> ${OUT}`);
+    ff.stdin.end(); await done; console.log(`\n${n} frames in ${((Date.now() - t0) / 1000).toFixed(0)}s -> ${output}`);
   }
   } finally {
     await browser.close();

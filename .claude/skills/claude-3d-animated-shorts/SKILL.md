@@ -12,6 +12,8 @@ The workflow comes from mromidev/claude-animated-shorts (see `upstream-2d/SKILL-
 - **Existing Office Click demo:** Render the fixed 10-second silent skit with the project README command. Keep its existing scene and timing. Skip the script, voice, captions and sound passes unless requested. For demo edits, review the changed shots and playback before export.
 - **New short:** Start with the [production workflow](references/production-workflow.md) and author a validated frame-addressed episode plan. Use the requested language, duration, audience and audio requirements. Default to high energy for entertainment. Match the pace to the story and honor explicit user overrides. Use the production runner for the complete animatic, selective rerenders and checked final export.
 
+Use `engine/production/new-episode.cjs <episode-name>` at the start of a new production. Keep every episode’s scene, plan, source media and renders in the external workspace it returns. Open an existing episode from its external folder for revisions. Keep Git commits scoped to reusable engine files, shared assets and guides.
+
 ## Default production workflow
 
 1. **Develop the story.** Research factual claims and collect environment references. Write at least five genuinely different hooks. Score them for clarity, curiosity, visual potential, emotional relevance, originality and accuracy. Choose one whose payoff the story delivers. State what the audience sees, learns and feels beside each spoken line.
