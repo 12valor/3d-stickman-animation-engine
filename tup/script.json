@@ -1,0 +1,9 @@
+{
+  "lines": [
+    {"id": "entrance", "vo": "This student entered TUP-Visayas thinking college would be easy."},
+    {"id": "classroom", "vo": "But after one week of solving equations,"},
+    {"id": "assignments", "vo": "endless assignments, and surviving on three hours of sleep,"},
+    {"id": "calculator", "vo": "his calculator became his best friend."},
+    {"id": "reveal", "vo": "And that was only the first week."}
+  ]
+}

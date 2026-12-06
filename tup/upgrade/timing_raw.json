@@ -1,0 +1,177 @@
+{
+ "duration": 12.231,
+ "lines": [
+  {
+   "id": "confidence",
+   "text": "He thought TUP-Visayas would be easy.",
+   "start": 0.3,
+   "end": 2.123,
+   "words": [
+    {
+     "w": "He",
+     "t": 0.3
+    },
+    {
+     "w": "thought",
+     "t": 0.486
+    },
+    {
+     "w": "TUP-Visayas",
+     "t": 0.753
+    },
+    {
+     "w": "would",
+     "t": 1.403
+    },
+    {
+     "w": "be",
+     "t": 1.565
+    },
+    {
+     "w": "easy.",
+     "t": 1.67
+    }
+   ]
+  },
+  {
+   "id": "equations",
+   "text": "Then one equation turned into fifty,",
+   "start": 2.587,
+   "end": 4.712,
+   "words": [
+    {
+     "w": "Then",
+     "t": 2.587
+    },
+    {
+     "w": "one",
+     "t": 3.075
+    },
+    {
+     "w": "equation",
+     "t": 3.33
+    },
+    {
+     "w": "turned",
+     "t": 3.76
+    },
+    {
+     "w": "into",
+     "t": 4.004
+    },
+    {
+     "w": "fifty,",
+     "t": 4.213
+    }
+   ]
+  },
+  {
+   "id": "paper",
+   "text": "his assignments buried him alive,",
+   "start": 5.002,
+   "end": 6.604,
+   "words": [
+    {
+     "w": "his",
+     "t": 5.002
+    },
+    {
+     "w": "assignments",
+     "t": 5.176
+    },
+    {
+     "w": "buried",
+     "t": 5.675
+    },
+    {
+     "w": "him",
+     "t": 5.977
+    },
+    {
+     "w": "alive,",
+     "t": 6.105
+    }
+   ]
+  },
+  {
+   "id": "calculator",
+   "text": "and his calculator became his only friend.",
+   "start": 6.86,
+   "end": 8.787,
+   "words": [
+    {
+     "w": "and",
+     "t": 6.86
+    },
+    {
+     "w": "his",
+     "t": 7.034
+    },
+    {
+     "w": "calculator",
+     "t": 7.173
+    },
+    {
+     "w": "became",
+     "t": 7.696
+    },
+    {
+     "w": "his",
+     "t": 7.974
+    },
+    {
+     "w": "only",
+     "t": 8.114
+    },
+    {
+     "w": "friend.",
+     "t": 8.357
+    }
+   ]
+  },
+  {
+   "id": "question",
+   "text": "The worst part?",
+   "start": 9.333,
+   "end": 10.11,
+   "words": [
+    {
+     "w": "The",
+     "t": 9.333
+    },
+    {
+     "w": "worst",
+     "t": 9.507
+    },
+    {
+     "w": "part?",
+     "t": 9.751
+    }
+   ]
+  },
+  {
+   "id": "monday",
+   "text": "It was still Monday.",
+   "start": 10.517,
+   "end": 11.631,
+   "words": [
+    {
+     "w": "It",
+     "t": 10.517
+    },
+    {
+     "w": "was",
+     "t": 10.668
+    },
+    {
+     "w": "still",
+     "t": 10.784
+    },
+    {
+     "w": "Monday.",
+     "t": 11.016
+    }
+   ]
+  }
+ ]
+}

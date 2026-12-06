@@ -1,0 +1,21 @@
+{
+  "profile": "hyper-energy",
+  "mode": "comedy",
+  "hooks": [
+    {"text":"The stack buries the freshman on frame one","visual":"Paper drops toward the lens while the freshman is visible beneath it","scores":{"clarity":5,"curiosity":5,"visualPotential":5,"emotionalRelevance":5,"originality":4,"accuracy":5}},
+    {"text":"The freshman steps through the TUP-Visayas entrance","visual":"Move past the monument toward the confident student","scores":{"clarity":5,"curiosity":2,"visualPotential":4,"emotionalRelevance":4,"originality":2,"accuracy":5}},
+    {"text":"A simple equation multiplies across a blackboard","visual":"One readable equation becomes a grid of equations","scores":{"clarity":4,"curiosity":4,"visualPotential":5,"emotionalRelevance":4,"originality":4,"accuracy":5}},
+    {"text":"The calculator gets a dramatic close-up like a movie star","visual":"Reveal the calculator in the student's hands","scores":{"clarity":3,"curiosity":4,"visualPotential":4,"emotionalRelevance":4,"originality":4,"accuracy":5}},
+    {"text":"The freshman stares at the calendar in horror","visual":"Start with the reaction and conceal the date","scores":{"clarity":3,"curiosity":4,"visualPotential":4,"emotionalRelevance":4,"originality":3,"accuracy":5}}
+  ],
+  "beats": [
+    {"id":"overload-hook","start":0,"end":30,"purpose":"hook","subject":"object","target":"assignment","environment":"desk"},
+    {"id":"campus","start":30,"end":85,"purpose":"context","subject":"student","target":"freshman","environment":"entrance"},
+    {"id":"equation","start":85,"end":142,"purpose":"explain","subject":"mechanism","target":"blackboard","environment":"classroom"},
+    {"id":"reaction","start":142,"end":175,"purpose":"reaction","emotion":"surprise","target":"freshman","environment":"classroom"},
+    {"id":"overload","start":175,"end":250,"purpose":"impact","target":"freshman","environment":"desk"},
+    {"id":"friend","start":250,"end":335,"purpose":"reveal","target":"calculator","environment":"desk"},
+    {"id":"date","start":335,"end":429,"purpose":"discovery","target":"calendar","environment":"desk"},
+    {"id":"payoff","start":429,"end":450,"purpose":"payoff","target":"freshman","environment":"desk"}
+  ]
+}

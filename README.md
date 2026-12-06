@@ -29,6 +29,10 @@ The new render is written to `engine/out/office-click.mp4` inside the skill fold
 
 The Windows renderer launches headless Chrome with the high-performance GPU preference for WebGL. On this laptop, Chrome uses the NVIDIA RTX 3050 Laptop GPU for the 3D scene. FFmpeg encodes the MP4 on the CPU with `libx264`.
 
+## Produce a new short
+
+The production workflow uses a shared frame timeline for spoken beats, camera, action, effects, audio and captions. The renderer supports full animatics, resumable frame caching, selected shot regeneration and final export with a media report. See the [production workflow](.claude/skills/claude-3d-animated-shorts/references/production-workflow.md) and the [reference research and engine audit](.claude/skills/claude-3d-animated-shorts/references/production-research.md).
+
 ## Source
 
 Uses [claude-3d-animated-shorts at f5b4c4a](https://github.com/thuann-vn/claude-3d-animated-shorts/commit/f5b4c4aebfc5eeb7acc51fac1f29bfef10389ff5), with its license and asset credits in the skill folder. This local setup binds the render server to localhost.

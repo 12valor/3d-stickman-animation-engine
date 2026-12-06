@@ -1,0 +1,86 @@
+# Office Click production workflow
+
+The skill directs the story and builds the episode. Three.js runs the scene, the timeline coordinates its tracks, and FFmpeg assembles and checks the deliverable.
+
+## Author the production
+
+1. Research the idea and record factual sources. Build and rank five distinct opening candidates with `director.mjs`. Use the profile and shot recommendations as a first pass. Review the suggested hooks for accuracy and use original stories, shots and performances.
+2. Time the real narration or the required visual action. Transcribe or import aligned word timestamps. Mark the hook, context, complications, reversal, reveal and payoff at exact frames. Describe what the viewer should see, understand and feel. Put the intended focus, physical consequence and reaction in the production plan.
+3. Declare asset IDs and build or reuse the sets, characters and props. Author the scene against the active timeline shot and tracks. Resolve spatial targets to points or bounds in the scene. Use `reactionBeats` and `samplePerformance` in `acting.mjs` for anticipation, contact and reaction. Map their sampled values to the rig, then place hands and feet against the actual objects. Use the original set modules for environment geometry.
+4. Preload the scene and assets. The episode page exposes `window.DUR`, `window.ready` and `window.frame(seconds)`. Seeking should reproduce the same image regardless of previous frames. There should be a visible subject or action on frame 0. Review where the camera looks at every scene change.
+5. Build the aligned mix from sound events and narration. Generate captions from the same timing data. Use phone-safe placement, a white face with dark outline and restrained semantic emphasis. Keep subtitles away from key action and platform controls.
+6. Render a complete preview. Review the full animatic with sound, then inspect around cuts and prop contacts. A visual beat can sit inside a long camera move if it introduces new information. A high-energy scene can still slow briefly for a reaction or a readable explanation.
+7. Render the final only after the animatic review. Inspect the shot sheet and full playback. Record unresolved issues and label the scores as internal creative assessments.
+
+## Production settings
+
+| Control | Where to set it |
+| --- | --- |
+| Duration and fps | Plan `duration` in seconds and integer `fps`. There must be exactly `duration × fps` frames. |
+| Aspect ratio | Choose even `width` and `height`, such as 1080×1920 for 9:16. |
+| Energy | Plan `profile` as `balanced`, `high-energy`, or `hyper-energy`. High energy is the entertainment default. |
+| Story mode | Plan `mode` as educational, scientific, historical, comedy, mystery, survival, emotional, unexpected-facts, hypothetical or plot-twist. |
+| Environment realism | Describe the target and sources for each environment asset. Build the detail level into its scene implementation and use shared geometry and materials. |
+| Camera and VFX | Select shot framing and movement, then author intensity on the cue or pass a project-specific override into the preset. Use softer choices to protect readability. |
+| Voiceover | Supply aligned narration in the plan and pass the WAV mix with `--audio`. An episode with no required voice can be exported without narration. |
+| Preview and final | `--preview` fits the planned aspect inside a 768-pixel long edge. Omit it for the plan resolution. `--quality draft\|standard\|master` controls compression. |
+
+The plan uses inclusive start frames and exclusive end frames. Use the schema and tests in `engine/production` and the included TUP-Visayas plan as a working sample. Human or agent judgment still selects the story, builds bespoke sets, resolves exact hand contact and approves composition.
+
+## Commands on Windows
+
+Run these from the repository root after the normal asset and npm setup in the root README. Python audio helpers use NumPy and SciPy.
+
+```powershell
+$engine = '.claude/skills/claude-3d-animated-shorts/engine'
+$plan = "$engine/tup/upgrade.json"
+$runner = "$engine/production/render-production.cjs"
+$env:CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+
+# Report available compute and encoding capabilities.
+node $runner --hardware
+
+# Rank candidate openings and print a shot proposal from visual beats.
+node "$engine/production/plan.cjs" tup/upgrade/story.json
+
+# Verify the production timeline and declared assets.
+node $runner $plan --validate
+
+# Rebuild sound from the existing, aligned TUP narration files.
+python tup/upgrade/mix.py
+$mix = 'tup/upgrade/mix.wav'
+
+# Full running animatic and final.
+node $runner $plan tup/upgrade/preview.mp4 --preview --audio $mix
+node $runner $plan tup/upgrade/final.mp4 --audio $mix
+
+# Regenerate just this shot at preview resolution, using its plan ID.
+node $runner $plan tup/upgrade/preview.mp4 --preview --shots monday --audio $mix
+
+# Rerun a standalone verification.
+node "$engine/production/qa.cjs" $plan tup/upgrade/final.mp4
+
+# Run the module regressions.
+node --test "$engine/production/production.test.mjs" "$engine/production/acting.test.mjs" "$engine/production/render-utils.test.cjs"
+```
+
+For a new episode replace the sample plan, scene page, mix and output paths. Run `python "$engine/production/audio.py" $plan mix.wav --voice narration-aligned.wav` to assemble the generic synthetic or file-backed sound cues. File-backed cue paths are relative to the plan. Use original or licensed recordings and record their provenance. The TUP mix uses a custom score and original procedural sounds tuned to the comedy.
+
+For a fresh narration, run the existing `tools/tts.mjs` helper from a directory containing your episode's `script.json`. It outputs `voice_raw.mp3` and `timing_raw.json`. Set `VOICE`, `LANG_CODE` and `MODEL` for your take. The helper reads the ElevenLabs key from the configured environment or the local user profile. Adjust clip timing and align words before mixing. The scoring command supports a `seed` with `subject`, `action`, `question`, `consequence` and `payoff` when you need its five opening drafts. Put scored options in `hooks` and rerun it to see the ranking.
+
+The renderer caches JPEGs per frame beneath `engine/out/frame-cache`. An interrupted capture resumes at missing frames. Selecting shots rebuilds only those frame ranges in the matching cache. If other ranges are absent, run the regular command afterward to fill them. Changes to the plan, engine sources, assets or capture resolution select a fresh cache. The runner decodes and validates the completed MP4 and writes a JSON report and a shot contact sheet next to it. Keep one GPU capture active per machine. Chrome renders the scene using WebGL and FFmpeg handles encoding and audio.
+
+## Review rubric
+
+Score each category on a 1–5 internal scale. Give each score a specific observation and, where possible, a timestamp.
+
+| Category | What earns a high score |
+| --- | --- |
+| Hook and story clarity | The subject and visual question are clear from the start, and new information arrives at each beat. |
+| Progression and payoff | Complications build toward a reversal or payoff the opening sets up. |
+| Acting and continuity | Character identity, attention, stance, hand contact and reactions read across angles. |
+| Camera | Each move gives a better view of the action, and the subject remains easy to find after edits. |
+| VFX and visuals | Effects expose a physical consequence, useful comparison or emotional beat. Environments feel grounded and retain their spatial identity. |
+| Sound and captions | Narration is intelligible, contact sounds land with the picture, and captions fit the vertical frame. |
+
+Technical checks cover frame dimensions and count, rate, duration, decode errors, declared assets, black intervals, low-motion intervals, and measured audio loudness. Review small overlaps, bad eyelines, object penetration, caption occlusion, inaccurate materials and perceptual synchronization visually and by listening. A low-motion warning may identify an intentional beat rather than a fault.
