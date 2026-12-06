@@ -103,6 +103,38 @@ The new-episode command creates a working Styx scene and plan in the episode’s
 
 The production workflow uses a shared frame timeline for spoken beats, camera, action, effects, audio and captions. The renderer supports full animatics, resumable frame caching, selected shot regeneration and final export with a media report. See the [production workflow](.claude/skills/claude-3d-animated-shorts/references/production-workflow.md) and the [reference research and engine audit](.claude/skills/claude-3d-animated-shorts/references/production-research.md).
 
+## Render a narrated episode
+
+Use the supplied voiceover as the timing master. Keep the original audio in the external episode folder, align spoken words to the recording, and map the cuts, captions, effects, and sound cues to the same frame timeline. Mix music and effects beneath the voiceover and pass the resulting audio master to the renderer.
+
+Run these commands from the checkout in PowerShell. Set `$episode` to the folder for your authored episode.
+
+```powershell
+$engine = '.claude/skills/claude-3d-animated-shorts/engine'
+$runner = "$engine/production/render-production.cjs"
+$productions = if ($env:STICKMAN_PRODUCTIONS_DIR) { $env:STICKMAN_PRODUCTIONS_DIR } else { Join-Path $env:USERPROFILE 'Stickman Productions' }
+$episode = Join-Path $productions 'my-short'
+$plan = Join-Path $episode 'scene/plan.json'
+$mix = Join-Path $episode 'mix.wav'
+
+node $runner $plan --validate
+node $runner $plan "$episode/renders/preview.mp4" --preview --audio $mix
+node $runner $plan "$episode/renders/final.mp4" --audio $mix
+```
+
+Review the preview with audio, then inspect the final export and its `.qa.json` and `.shots.jpg` sidecars. The media report checks decoded frame count, frame rate, audio, freezes, and black intervals. If the AAC track ends before the source mix, remux the full mix without re-encoding the picture and check the result again.
+
+```powershell
+ffmpeg -i "$episode/renders/final.mp4" -i $mix -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -movflags +faststart "$episode/renders/final-full-audio.mp4"
+node "$engine/production/qa.cjs" $plan "$episode/renders/final-full-audio.mp4"
+```
+
+### Production example — Why Soldiers Used Fake Human Heads in WW1
+
+This 41.404-second short used an unchanged supplied narration, local word alignment, and a 23-shot timeline. It combines the existing Styx rigs with a procedural trench and workshop, word-timed captions, and an original score and sound effects ducked beneath the voiceover. The verified export is 1080 × 1920 at 30 fps, with 1,242 H.264 video frames and stereo AAC audio.
+
+The editable episode and MP4 live in the external `ww1-fake-heads` production folder on the machine that rendered it.
+
 ## Styx production
 
 Provide the installed Styx Animated Shorts Kit v2 `code` directory to `npm run styx:setup`. The command generates an ignored, local browser bundle from the kit’s Full character, face-light, ink, lens, AO, and color modules. It uses the same versions of Three.js and postprocessing as the audited kit.
