@@ -2,47 +2,103 @@
 
 A local three.js animation engine with Office Click as its starter scene. The bundled preview is a silent 10-second vertical MP4 at 540 × 960 and 24 fps.
 
-## Open the project
+## Set up on Windows with Antigravity, Claude Code, or Codex
 
-**Antigravity** · Open the repository root and follow the [Windows setup guide](ANTIGRAVITY.md). The workspace skill is included at `.agents/skills/3d-stickman-animation-engine/SKILL.md`.
+Use a local session on the PC that will render the video. The same prompts work in all three agents.
 
-Open this folder in Claude Code, or run `claude` from it. The project skill is `.claude/skills/claude-3d-animated-shorts/SKILL.md` relative to this folder. Ask Claude to use the skill to change the skit's camera moves, cast, or poses. The skit and its shot timeline live in `engine/main.js` inside the skill folder. Search for `DOLLY ZOOM` to find the end of the timeline.
+### Step 1 — Create a Desktop folder and clone the repo
+
+1. On your Windows Desktop, create a folder named `Animation Projects`.
+2. Open Antigravity. Choose **New Project → Add Folder**, select `Animation Projects`, then click **Create**. Use **Local** mode if prompted. In Claude Code or Codex, open the same folder as your workspace.
+3. Paste this into the project's agent chat.
+
+```text
+Clone the private GitHub repository below into this project's folder.
+Create the checkout in a subfolder named 3d-stickman-animation-engine.
+https://github.com/12valor/3d-stickman-animation-engine.git
+
+If a local checkout already exists, give me its full path so I can
+reuse it. Tell me if I need to sign in to GitHub or install Git for Windows.
+```
+
+To clone manually, open PowerShell in `Animation Projects` and run `git clone https://github.com/12valor/3d-stickman-animation-engine.git`. Use a GitHub account with access to the private repository.
+
+### Step 2 — Open the checkout as your local workspace
+
+Open the cloned `3d-stickman-animation-engine` folder in your agent. If you are reusing an existing checkout, open the path the agent reported. The folder you open should contain this README. If the agent prompts for access to the external productions workspace, allow access to `%USERPROFILE%\Stickman Productions` or the external folder you configured.
+
+### Step 3 — Set up the engine and verify your GPU
+
+Paste this into the chat for the open workspace.
+
+```text
+Set up the 3D Stickman Animation Engine. Read README.md and
+.claude/skills/claude-3d-animated-shorts/SKILL.md directly.
+Follow the setup and smoke test commands in the README. Check the
+required tools, install the engine dependencies, and fetch any
+missing assets. Run the hardware check and starter render. Report
+the detected GPU, the full MP4 path, and the ffprobe results.
+```
+
+The starter render is silent and requires no API key. Expect a 10-second MP4 with 120 frames at 270 × 480 and 12 fps. Chrome requests the high-performance GPU for WebGL rendering, and FFmpeg encodes the MP4 on the CPU. The production renderer logs the WebGL adapter it actually uses as `Capture GPU`.
+
+<details>
+<summary>Setup and smoke test commands</summary>
+
+Install Git for Windows, Node.js with npm, Python 3, Chrome, and FFmpeg with `ffprobe` on PATH. Node.js 22 was used to verify the Windows setup. From the repository root in **Git Bash**, install the Node dependencies and fetch the shared assets.
+
+```bash
+skill='.claude/skills/claude-3d-animated-shorts'
+npm ci --prefix "$skill/engine"
+PYTHON=python bash "$skill/scripts/fetch-assets.sh"
+```
+
+From the repository root in **PowerShell**, install the production audio and caption dependencies, then run the hardware check and smoke test. Adjust the Chrome path if needed.
+
+```powershell
+python -m pip install numpy scipy soundfile Pillow
+$engine = '.claude/skills/claude-3d-animated-shorts/engine'
+$env:CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+node "$engine/production/render-production.cjs" --hardware
+
+$env:XQ = '&viewer=1&skit=1'
+node "$engine/render.cjs" setup-smoke.mp4 270 480 12
+Remove-Item Env:XQ
+
+$productions = if ($env:STICKMAN_PRODUCTIONS_DIR) { $env:STICKMAN_PRODUCTIONS_DIR } else { Join-Path $env:USERPROFILE 'Stickman Productions' }
+ffprobe -v error -select_streams v:0 -show_entries 'stream=width,height,r_frame_rate,nb_frames:format=duration' -of compact "$productions/starter/setup-smoke.mp4"
+```
+
+</details>
+
+### Step 4 — Give your agent a video brief
+
+```text
+Read .claude/skills/claude-3d-animated-shorts/SKILL.md and follow
+its production workflow. Make a 15-second vertical 3D short about
+[topic] in [language], at 1080 × 1920 and 30 fps.
+
+Use my attached narration as the timing master. Keep the acting
+continuous, use seamless camera repositioning, and sync captions,
+sound effects, and VFX to the action.
+
+Create the episode in the external productions workspace. Render
+and inspect a preview, fix any issues, then export the final MP4
+and give me its full local path.
+```
+
+Attach a narration file or give the agent its local path. To generate narration with ElevenLabs, configure `ELEVENLABS_API_KEY` locally or save the key in `%USERPROFILE%\.config\elevenlabs\key` outside the repository.
 
 ## Where episodes live
 
-The Git repository holds the reusable engine, shared assets, skills and project guides. Create each episode in the local productions workspace, which defaults to `%USERPROFILE%\Stickman Productions` on Windows. Set `STICKMAN_PRODUCTIONS_DIR` to use another location outside the checkout.
+The local productions workspace defaults to `%USERPROFILE%\Stickman Productions`. Set `STICKMAN_PRODUCTIONS_DIR` to use another location outside the checkout.
 
 ```powershell
 $engine = '.claude/skills/claude-3d-animated-shorts/engine'
 $episode = node "$engine/production/new-episode.cjs" my-short
 ```
 
-Put the scene code and timeline in that episode’s `scene` folder and write exports and QA into its `renders` folder. Keep narration and private inputs alongside those folders. Both render entry points enforce external output paths.
-
-## Render the starter scene on Windows
-
-After cloning, install Node.js, FFmpeg, Chrome, Python 3, and Git for Windows. From the repository root, run the one-time setup in Git Bash.
-
-```bash
-skill='.claude/skills/claude-3d-animated-shorts'
-PYTHON=python bash "$skill/scripts/fetch-assets.sh"
-npm ci --prefix "$skill/engine"
-```
-
-Run the following in PowerShell from the repository root. If your Chrome installation is elsewhere, replace its path.
-
-```powershell
-$engine = '.claude/skills/claude-3d-animated-shorts/engine'
-$env:CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
-$env:XQ = '&viewer=1&skit=1'
-node "$engine/render.cjs" office-click.mp4 540 960 24
-```
-
-The new render defaults to `%USERPROFILE%\Stickman Productions\starter\office-click.mp4`. The bundled skit is silent and needs no voice service or API key.
-
-The Windows renderer launches headless Chrome with the high-performance GPU preference for WebGL. On this laptop, Chrome uses the NVIDIA RTX 3050 Laptop GPU for the 3D scene. FFmpeg encodes the MP4 on the CPU with `libx264`.
-
-## Produce a new short
+Keep scene code and the timeline in the episode's `scene` folder and write previews, final videos, and QA into its `renders` folder. Keep narration and other private inputs alongside those folders. Both render entry points enforce external output paths.
 
 The production workflow uses a shared frame timeline for spoken beats, camera, action, effects, audio and captions. The renderer supports full animatics, resumable frame caching, selected shot regeneration and final export with a media report. See the [production workflow](.claude/skills/claude-3d-animated-shorts/references/production-workflow.md) and the [reference research and engine audit](.claude/skills/claude-3d-animated-shorts/references/production-research.md).
 
