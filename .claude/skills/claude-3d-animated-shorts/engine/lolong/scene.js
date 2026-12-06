@@ -51,11 +51,19 @@ const ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
 const mix = (a, b, k) => a + (b - a) * k;
 const vec = (a, b, u) => a.map((v, i) => mix(v, b[i], u));
 
-function view(a, b, c, d, u, fov) {
-  camera.position.fromArray(vec(a, b, u));
-  camera.lookAt(...vec(c, d, u));
-  camera.fov = fov;
-  camera.updateProjectionMatrix();
+function cameraPose(t, shot) {
+  const u = t - shot * 3;
+  const progress = u / 3;
+  const push = .25 * progress + .75 * ease((u - .65) / 2.05);
+  const tracks = [
+    [[5.85, 1.65, 4.95], [2.65, .72, 1.65], [2.05, .82, .55], [.82, .10, 0], push, mix(44, 40, push)],
+    [[5.15, 2.95, 11.4], [4.45, 2.60, 10.65], [2.65, .78, .35], [2.58, .72, .25], progress, 48],
+    [[4.6, 5.4, 11.4], [.55, 6.7, 13.7], [.55, .60, -.75], [.35, .52, -.75], .55 * progress + .45 * ease(u / 1.65), 48],
+    [[.35, 6.3, 12.9], [-2.8, 8.05, 12.15], [.30, .45, 0], [-.24, .35, .05], progress, 47],
+    [[6.45, 1.05, 5.2], [5.6, .85, 4.35], [1.95, .95, 0], [2.05, .90, 0], progress, 45],
+  ];
+  const [start, end, aimStart, aimEnd, amount, fov] = tracks[shot];
+  return { position: vec(start, end, amount), aim: vec(aimStart, aimEnd, amount), fov };
 }
 function line(x, y, str, size, font, color = 'white', align = 'left', stroke = null, strokeW = 0) {
   ctx.font = size + 'px ' + font;
@@ -182,28 +190,13 @@ function overlay(t, s, u) {
   ctx.restore();
 }
 
-function renderShot(t, s) {
+function renderShot(t, s, animal) {
   const u = t - s * 3;
-  const progress = u / 3;
-  const rise = ease((u - .22) / 1.15);
-  const push = .25 * progress + .75 * ease((u - .65) / 2.05);
   world(t, s, u);
-  // Shot 0: submerged in swamp behind villager, eyes rise smoothly above water.
-  // Shot 1: emerges through splash onto muddy shore as villagers heave.
-  // Shots 2–4: full 6.17 m body grounded flush at y = 0.
-  const cx = s === 0 ? -1.35 + .10 * u : s === 1 ? mix(-1.05, .25, progress) : 0;
-  const cy = s === 0 ? mix(-.96, -.73, rise) + .016 * Math.sin(3 * t) : s === 1 ? mix(-.58, -.04, progress) : 0;
-  croc.root.position.set(cx, cy, 0);
-  croc.animate(t, s === 1 ? .88 : s === 3 ? .04 : .22);
+  croc.root.position.set(animal.x, animal.y, 0);
+  croc.animate(t, animal.energy);
   croc.root.updateMatrixWorld(true);
   cast(t, s, u, croc.root);
-
-  if (s === 0) view([5.85, 1.65, 4.95], [2.65, .72, 1.65], [2.05, .82, .55], [.82, .10, .0], push, mix(44, 40, push));
-  if (s === 1) view([5.15, 2.95, 11.4], [4.45, 2.60, 10.65], [2.65, .78, .35], [2.58, .72, .25], progress, 48);
-  if (s === 2) view([4.6, 5.4, 11.4], [.55, 6.7, 13.7], [.55, .60, -.75], [.35, .52, -.75], .55 * progress + .45 * ease(u / 1.65), 48);
-  if (s === 3) view([3.7, 6.3, 12.8], [-1.8, 8.05, 12.15], [.30, .45, 0], [-.24, .35, .05], progress, 47);
-  if (s === 4) view([6.45, 1.05, 5.2], [5.6, .85, 4.35], [1.95, .95, 0], [2.05, .90, 0], progress, 45);
-
   renderer.render(scene, camera);
 }
 
@@ -212,30 +205,42 @@ window.frame = t => {
   const shot = Math.min(4, Math.floor(t / 3));
   const nearestCut = Math.round(t / 3);
   const cutOffset = t - nearestCut * 3;
-  const overlap = .15;
-  if (nearestCut > 0 && nearestCut < 5 && Math.abs(cutOffset) < overlap) {
-    // Both views advance on the same clock. Captions and overlays are drawn just once.
-    const blend = ease((cutOffset + overlap) / (2 * overlap));
-    renderShot(t, nearestCut - 1);
+  const cameraTravel = nearestCut === 4 ? 1.10 : .90;
+  const betweenShots = nearestCut > 0 && nearestCut < 5;
+  if (betweenShots && Math.abs(cutOffset) < cameraTravel) {
+    const from = cameraPose(t, nearestCut - 1), to = cameraPose(t, nearestCut);
+    const blend = ease((cutOffset + cameraTravel) / (2 * cameraTravel));
+    camera.position.fromArray(vec(from.position, to.position, blend));
+    camera.lookAt(...vec(from.aim, to.aim, blend));
+    camera.fov = mix(from.fov, to.fov, blend);
+  } else {
+    const pose = cameraPose(t, shot);
+    camera.position.fromArray(pose.position);
+    camera.lookAt(...pose.aim);
+    camera.fov = pose.fov;
+  }
+  camera.updateProjectionMatrix();
+
+  const haul = ease((t - 2.85) / 3.15);
+  const animal = {
+    x: -1.35 + 1.35 * haul + .12 * ease(t / 3) * (1 - haul),
+    y: mix(-.96 + .23 * ease((t - .22) / 1.15), 0, haul),
+    energy: mix(.22, .88, ease((t - 2.7) / .9) * (1 - ease((t - 5.4) / .8))),
+  };
+  const setOverlap = .16;
+  if (betweenShots && Math.abs(cutOffset) < setOverlap) {
+    // Keep the camera and crocodile aligned while changing the set dressing.
+    const blend = ease((cutOffset + setOverlap) / (2 * setOverlap));
+    renderShot(t, nearestCut - 1, animal);
     outgoingContext.drawImage(renderer.domElement, 0, 0);
-    renderShot(t, nearestCut);
+    renderShot(t, nearestCut, animal);
     ctx.drawImage(outgoing, 0, 0);
     ctx.save();
-    const edge = mix(-.25 * w, 1.25 * w, blend);
-    const slant = .20 * w;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(edge + slant, 0);
-    ctx.lineTo(edge - slant, h);
-    ctx.lineTo(0, h);
-    ctx.closePath();
-    ctx.clip();
+    ctx.globalAlpha = blend;
     ctx.drawImage(renderer.domElement, 0, 0);
     ctx.restore();
-    // Restore the active camera for the measuring tape's world-space projection.
-    if (cutOffset < 0 && shot === 3) renderShot(t, shot);
   } else {
-    renderShot(t, shot);
+    renderShot(t, shot, animal);
     ctx.drawImage(renderer.domElement, 0, 0);
   }
   overlay(t, shot, t - shot * 3);
