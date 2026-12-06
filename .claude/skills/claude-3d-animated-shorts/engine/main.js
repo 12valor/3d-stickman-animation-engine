@@ -34,7 +34,7 @@ const talking = (li, t, a = -1, b = 1e9) => FL[li].words.some(w => w.t >= a && w
 // ---------- renderer, light ----------
 const canvas = document.createElement('canvas'); canvas.width = WW; canvas.height = HH; document.body.appendChild(canvas);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
-renderer.setSize(WW, HH, false); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setSize(WW, HH, false); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(45, WW / HH, 0.03, 6000);
 const hemi = new THREE.HemisphereLight('#cfe4ff', '#8fb86a', 1.25); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff0d4', 3.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; scene.add(sun, sun.target);
@@ -95,16 +95,16 @@ const thick = (g, k) => new Proxy(g, { set(t, p, v) { t[p] = p === 'lineWidth' ?
 const FACE_K = 1.0;   // owner meant the head outline, not the features
 const big = f => g => { g.translate(0, -24); g.scale(1.42, 1.22); f(thick(g, FACE_K)); };
 const FT = {}, FTC = {}; for (const k in FACES) { FT[k] = SR.faceTex(big(FACES[k]), false, true); FTC[k] = SR.faceTex(big(g => { FACES[k](g); moust(g); }), false, true); }
-function face(c, mood) { const T = c.opts.moust ? FTC : FT; c.faceMesh.material.map = T[mood] || T.calm; }
+function face(c, mood) { c.styxMood = mood; const T = c.opts.moust ? FTC : FT; c.faceMesh.material.map = T[mood] || T.calm; }
 
 // ---------- cast ----------
 const HEAD = '#ffffff';   // white heads, reference image 1 (2026-11-10 compare)   // cream-peach skin sampled from "Nghe tàu tới" (owner 2026-11-10: "màu khuôn mặt cũng ko phải màu trắng")   // white flat heads exactly like RicksClips (owner 2026-11-10: "cái đầu làm y như nó 100%")   // skin like the "Nghe tàu tới" test (owner 2026-11-10); was white #f5ede2
 const mute = (h, k = 1.15) => { const c = new THREE.Color(h), o = {}; c.getHSL(o); c.setHSL(o.h, Math.min(1, o.s * k), Math.min(0.66, o.l * 1.22 + 0.05)); return '#' + c.getHexString(); };   // clothes pop (user 2026-11-10: was too dark)
 const _build = SR.build; SR.build = (o, ...a) => _build(o.flatCloth ? o : { ...o, jacket: mute(o.jacket), jacket2: mute(o.jacket2) }, ...a);   // flat ref colours are used as is
 const base = { headCol: HEAD, headR: 0.3, bodyW: 0.82, headInk: 0.004, headInkClean: true, capBack: true, inkPx: 4.5, headLift: 0.78, headFwd: 0.55, flatHead: true, bodyInk: 0.02, headShape: 'rround', roundBottom: true, limbK: 0.6, head: 'ball', face: () => {}, rick: true, shoe: '#111', sole: '#111', armCol: '#3a2418', legCol: '#2b2230', shoeCol: '#3a2b26', flatCloth: true, noodle: true, mitten: true };   // dark noodle limbs, white mittens, small dark shoes (RicksClips, owner 2026-11-10)
-const thua = SR.build({ ...base, jacket: '#ee7a10', jacket2: '#b85a08', style: 'tunic', details: ['buttons'], btn: '#6a3208', pattern: ['plaid', '#c95f06'], hat: 'cap', hatCol: '#e43a2a', glasses: false });   // orange buttoned shirt + red cap (ref boy)
-const chief = SR.build({ ...base, jacket: '#8a5634', jacket2: '#5e3a22', style: 'tunic', civil: true, details: ['buttons', 'belt'], btn: '#f1e3c4', beltCol: '#3a2416', pattern: ['pinstripe', '#c08a5a'], hat: 'nonla', moust: true });   // same head as Thừa (owner: the first one is the balanced one)
-const ti = SR.build({ ...base, jacket: '#f2cf2c', jacket2: '#c9a516', style: 'tunic', details: ['collar'], collarCol: '#ee5d9f', pattern: ['dots', '#f39ac2'] });   // yellow + pink scarf (ref girl's colours)
+const thua = SR.build({ ...base, styxWho: 'youngman', jacket: '#ee7a10', jacket2: '#b85a08', style: 'tunic', details: ['buttons'], btn: '#6a3208', pattern: ['plaid', '#c95f06'], hat: 'cap', hatCol: '#e43a2a', glasses: false });   // orange buttoned shirt + red cap (ref boy)
+const chief = SR.build({ ...base, styxWho: 'magee', jacket: '#8a5634', jacket2: '#5e3a22', style: 'tunic', civil: true, details: ['buttons', 'belt'], btn: '#f1e3c4', beltCol: '#3a2416', pattern: ['pinstripe', '#c08a5a'], hat: 'nonla', moust: true });   // same head as Thừa (owner: the first one is the balanced one)
+const ti = SR.build({ ...base, styxWho: 'teacher', jacket: '#f2cf2c', jacket2: '#c9a516', style: 'tunic', details: ['collar'], collarCol: '#ee5d9f', pattern: ['dots', '#f39ac2'] });   // yellow + pink scarf (ref girl's colours)
 const XC = [['#f39a1e', '#c87414', ['buttons', 'belt']], ['#f2cf2c', '#c9a516', ['buttons']], ['#e5483a', '#b02e24', ['belt', 'collar']], ['#2fb3a6', '#1f8379', ['buttons', 'belt']], ['#6cc04a', '#4a9431', ['pocket']],
   ['#9a6ad6', '#6e46a6', ['buttons', 'sash']], ['#f27fb2', '#c4558a', ['sash', 'belt']], ['#3f8de0', '#2a65a8', ['buttons']], ['#f6efe0', '#cfc4ad', ['pocket', 'belt']], ['#c9874a', '#94602f', ['buttons', 'collar']]];
 const XP = [['stripes', '#ffffff'], ['zigzag', '#e0a60f'], ['stripes', '#f6d2c9'], ['plaid', '#16857a'], ['dots', '#3d8a24'], ['hstripes', '#c5a6ef'], ['plaid', '#ffffff'], ['pinstripe', '#bcd8f7'], ['hstripes', '#e7a54c'], ['dots', '#f6efe0']];
@@ -685,8 +685,8 @@ if (Q.has('viewer')) { if (Q.has('skit')) window.ready = false;   // the skit wa
   $('#vw-ok').onclick = () => send('OK'); $('#vw-fix').onclick = () => send('Cần sửa');
   let t0 = performance.now();
   const loop = () => { const t = (performance.now() - t0) / 1000;
-    resetScene(); setLook('day'); if (!OFFICE) camp(); else { const dim = Q.get('light') !== 'bright'; hemi.intensity = dim ? 0.32 : 0.55; hemi.color.set(dim ? '#9fb4e0' : '#fff3e2'); sun.intensity = dim ? 2.6 : 2.2; sun.color.set(dim ? '#ffd29a' : '#fff0d8'); SUNDIR.set(0.35, 0.5, -0.75).normalize();
-      U.uSat.value = 1.2; U.uCon.value = dim ? 1.22 : 1.14; U.uWarm.value = 0.07; renderer.toneMappingExposure = dim ? 0.42 : 0.72; U.uVig.value = dim ? 0.55 : 0.82; }
+    resetScene(); setLook('day'); if (!OFFICE) camp(); else { const dim = Q.get('light') !== 'bright'; hemi.intensity = dim ? 0.58 : 0.69; hemi.color.set(dim ? '#9fb4e0' : '#fff3e2'); sun.intensity = dim ? 2.6 : 2.2; sun.color.set(dim ? '#ffd29a' : '#fff0d8'); SUNDIR.set(0.35, 0.5, -0.75).normalize();
+      U.uSat.value = 1.2; U.uCon.value = dim ? 1.13 : 1.10; U.uWarm.value = 0.07; renderer.toneMappingExposure = dim ? 0.42 : 0.72; U.uVig.value = dim ? 0.72 : 0.84; }
     CAST.forEach((c, i) => { const p = POS[i], ry = st.spin ? t * 0.8 : +(Q.get('ry') || 0); place(c, p.x, p.z, ry, OFFICE ? FY : undefined);
       if (st.pose === 'walk' || st.pose === 'run') SR.clipAt(c, st.pose, t); else idle(c, t);
       if (st.pose === 'wave') waveArms(c, t); if (st.pose === 'laugh') laughPose(c, t);
@@ -721,7 +721,7 @@ if (Q.has('viewer')) { if (Q.has('skit')) window.ready = false;   // the skit wa
   const type = (c, t) => { const a = 0.03 * Math.sin(t * 28), b = 0.03 * Math.sin(t * 31 + 1); arm(c, 'Left', Lw(c, 0.16, 0.97 + a, 0.52)); arm(c, 'Right', Lw(c, -0.16, 0.97 + b, 0.52)); };
   const T2 = 3.19, CLICK = 5.0, T3 = 5.6, T4 = 7.9;
   const LOOKAT = (c) => { const p = V(ME, 1.4, CHZ); return yawTo(c.root.position.x, c.root.position.z, p.x, p.z); };
-  const frame = (t) => { resetScene(); setLook('day'); hemi.intensity = 0.32; hemi.color.set('#9fb4e0'); sun.intensity = 2.6; sun.color.set('#ffd29a'); SUNDIR.set(0.35, 0.5, -0.75).normalize(); U.uSat.value = 1.2; U.uCon.value = 1.22; U.uWarm.value = 0.07; renderer.toneMappingExposure = 0.42; U.uVig.value = 0.55;
+  const frame = (t) => { resetScene(); setLook('day'); hemi.intensity = 0.58; hemi.color.set('#9fb4e0'); sun.intensity = 2.6; sun.color.set('#ffd29a'); SUNDIR.set(0.35, 0.5, -0.75).normalize(); U.uSat.value = 1.2; U.uCon.value = 1.13; U.uWarm.value = 0.07; renderer.toneMappingExposure = 0.42; U.uVig.value = 0.72;
     OUTF.forEach(c => (c.root.visible = false)); ex.forEach(c => (c.root.visible = false));
     // him
     const sink = clamp((t - T4) / 1.6); sit(VEST, ME, 0, eio(sink) * 0.75); if (t < CLICK) type(VEST, t); face(VEST, t < T2 ? 'smug' : t < CLICK ? 'calm' : t < T4 ? 'wide' : 'pale');

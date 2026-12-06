@@ -1,4 +1,5 @@
 const fs = require('node:fs');
+const {createEpisodeCast} = require('../styx/episode-cast.cjs');
 const path = require('node:path');
 const { productionHome, outsideRepository } = require('./workspace.cjs');
 
@@ -10,6 +11,9 @@ try {
   fs.mkdirSync(home, { recursive: true });
   fs.mkdirSync(episode);
   for (const directory of ['scene', 'renders']) fs.mkdirSync(path.join(episode, directory));
+  const template = path.join(__dirname, '..', 'styx', 'template');
+  fs.cpSync(template, path.join(episode, 'scene'), {recursive:true, force:false, errorOnExist:true});
+  fs.writeFileSync(path.join(episode, 'scene', 'cast.json'), JSON.stringify(createEpisodeCast(name), null, 2) + '\n');
   console.log(episode);
 } catch (error) {
   console.error(error.message);

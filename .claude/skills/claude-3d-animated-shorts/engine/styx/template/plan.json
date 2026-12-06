@@ -1,0 +1,71 @@
+{
+  "title": "Styx starter",
+  "duration": 4,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "page": "index.html",
+  "profile": "balanced",
+  "mode": "comedy",
+  "narration": {
+    "required": false
+  },
+  "assets": {
+    "environments": [
+      {
+        "id": "starter-world"
+      }
+    ],
+    "characters": [
+      {
+        "id": "engineer"
+      },
+      {
+        "id": "witness"
+      }
+    ],
+    "props": [
+      {
+        "id": "block"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "id": "present",
+      "start": 0,
+      "end": 20,
+      "shot": "starter",
+      "purpose": "Present prop"
+    },
+    {
+      "id": "react",
+      "start": 20,
+      "end": 120,
+      "shot": "starter",
+      "purpose": "React to the spark and airflow"
+    }
+  ],
+  "shots": [
+    {
+      "id": "starter",
+      "start": 0,
+      "end": 120,
+      "environment": "starter-world",
+      "characters": [
+        "engineer",
+        "witness"
+      ],
+      "props": [
+        "block"
+      ]
+    }
+  ],
+  "tracks": {
+    "animation": [],
+    "camera": [],
+    "vfx": [],
+    "audio": [],
+    "captions": []
+  }
+}

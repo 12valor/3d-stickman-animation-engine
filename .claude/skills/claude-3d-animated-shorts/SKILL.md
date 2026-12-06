@@ -1,11 +1,11 @@
 ---
 name: claude-3d-animated-shorts
-description: Make vertical (9:16) animated story Shorts with real 3D cartoon characters in three.js, in the style of the RicksClips YouTube channel. White deadpan heads, pear bodies, noodle limbs, lit 3D sets (office, home, rail), a cinematic darker grade, word-by-word captions and the story-first explainer formula. Use when asked for a 3D animated short, a RicksClips-style video, or to extend this engine.
+description: Make vertical (9:16) animated story Shorts with Styx camera-facing characters, lit Three.js sets, frame-addressed effects, captions and narration. Use when asked for a 3D animated short, a RicksClips-style video, or to extend this engine.
 ---
 
 # Claude 3D Animated Shorts
 
-The workflow comes from mromidev/claude-animated-shorts (see `upstream-2d/SKILL-2d.md`). Use the local three.js renderer, the 3D rigs in `engine/stickrig.js`, and the scene and timing interfaces in `engine/main.js` or a project-specific scene. Use original stories, staging and performances suited to the brief.
+The workflow comes from mromidev/claude-animated-shorts (see `upstream-2d/SKILL-2d.md`). Use the local Three.js renderer and the Styx scene created by `engine/production/new-episode.cjs`. Use original stories, staging and performances suited to the brief.
 
 ## Choose a workflow
 
@@ -38,24 +38,20 @@ Use `engine/production/new-episode.cjs <episode-name>` at the start of a new pro
 
 Use the requested runtime. For a narrated short with no specified length, start around 35–45 seconds and time an actual read in the requested language. Trim the script if it rushes the action or crowds the captions.
 
-## 2. Characters (`engine/stickrig.js`, options on `SR.build({...})`)
-These values were approved line by line against reference frames.
-- **Head:** `headCol '#ffffff'`, `flatHead: true` (flat fill, a soft cel shadow, no gloss), `headShape 'rround'` (round, slightly wide), `headR 0.3`. Every character uses the same head size. Differences come from hats and clothes.
-- **Outline:** `inkPx 4.5` is measured in screen pixels on a 1000-px-tall frame, so it looks the same at any zoom. The colour is dark brown `#2a1612`, never pure black. Front details snap onto the body surface so they never float when seen side-on.
-- **Face:** small black oval eyes under a heavy flat lid, set close together and high, just under the hat. The mouth is a tiny frown. No nose, no cheeks. All moods are drawn as canvas decals in `FACES`.
-- **Body:** `roundBottom: true`, a pear that is wider at the bottom, `bodyW 0.82`. Clothes are flat colours (`flatCloth: true`) with `pattern: [kind, colour2]`. Kinds are stripes, hstripes, pinstripe, plaid, dots, zigzag and vest.
-- **Outfits** (as `details`): `hoodie` (hood ring, kangaroo pocket that wraps the belly, drawstrings), `vest` pattern with `tie`, `vestBtn` and `hanky`, `polo` (collar, placket, logo, short sleeves), plus `buttons`, `belt`, `collar`, `tie`, `bow`.
-- **Limbs:** `noodle: true` makes each arm and leg one smooth curved tube through the joints. Use `limbK 0.6` (thin), dark `#3a2418` arms, `#2b2230` legs, and `mitten: true` for white mittens with a thumb and outline. Shoes are small and dark.
-- **Hats:** `cap` (`capBack` wears it backwards, brim hidden), `nonla` (rides high so the head never pokes through), `boonie`, `beret`, `pith`.
+## 2. Styx characters and effects
 
-Review the cast on `viewer.html` before any render. You can orbit, zoom, change mood and pose, and send OK/fix notes.
+Use `createStyxActor(scene, {who, p, act, expr, lf, gaze})` from `/styx/characters.mjs`. Use cast.json to design a lead for each story. Register each design with defineStyxCharacter and choose a Styx base to retain the rig, materials, and facial animation. Change the actor’s `state` at the current frame to direct acting, expressions and gaze. `getAnchor` returns world coordinates for `head`, `leftHand`, `rightHand`, `leftFoot` or `rightFoot` after posing.
+
+Use `makeEpisodePost` for the shared grade, outline, ambient occlusion, focus and bloom pipeline. Use `makeStyxEffects` for procedural wind and debris. Set effect time by frame, and align the origin with the relevant hand, prop, or point of impact. The generated episode scene demonstrates both systems.
+
+Migrated scenes use the old clips for pose and prop anchors. Author new scenes with Styx actors. Use the viewer or short preview renders to inspect the cast from several angles.
 
 ## 3. Sets and look
 - **Office or home** (`?viewer=1[&set=home]`): walls, floor, windows with sun shafts and a floor patch, a ceiling and lights. Furniture comes from Kenney and KayKit (CC0) through `put(kit, name, x, z, ry, {k, y})`. One scale per kit keeps proportions. Props use real PBR materials with no ink, so the world reads as lit 3D and only the people are flat.
 - **Lighting** was measured against 12 reference Shorts (average luma about 112 of 255):
   - exposure 0.42, saturation 1.2, contrast 1.22, warm 0.07, vignette 0.55;
   - warm sun `#ffd29a` through the windows, cool blue hemisphere fill;
-  - `RoomEnvironment` at 0.55, n8ao ambient occlusion.
+  - `RoomEnvironment` at 0.55 and the shared Styx ambient occlusion pass.
   - Use `&light=bright` for the old bright look.
 - **Outdoor rail world** (`world.js`): track, telegraph poles, a day or dusk sky, a train. `?chase=1` adds a desert recolour, mesas, saguaros, a steam train and galloping horses (test only).
 - **Avoid:** fast physical action such as riding, fighting, precise hand grips, or animals as leads. Keep it to 2–4 people in one place, around one object or phenomenon.

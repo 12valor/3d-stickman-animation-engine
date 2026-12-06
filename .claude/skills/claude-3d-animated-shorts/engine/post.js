@@ -2,16 +2,34 @@
 // SMAA, and the studio grade (ACES + exposure, warm/purple grade, sun rays, vignette, grain) as one custom Effect.
 // Returns adapters with the same names main.js used for the three/examples chain (grade.uniforms, bloomPass, bokeh).
 import * as THREE from 'three';
-import { EffectComposer, RenderPass, EffectPass, BloomEffect, DepthOfFieldEffect, SMAAEffect, SMAAPreset, Effect, BlendFunction } from 'postprocessing';
+import {AOPass, InkPass, LensBlur, GradeEffect as StyxGrade, ColourEffect, LOOK_PREM, LOOK_GRADE, LOOK_COLOUR, LOOK_BLOOM, LOOK_BLACK, noInkFallback} from './styx/local/kit.mjs';
+import {updateStyxCharacters} from './styx/characters.mjs';
+import { EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, SMAAPreset, Effect, BlendFunction } from 'postprocessing';
 
 export function makePost({ renderer, scene, camera, W, H, RAYS_GLSL }) {
+  const exposure = renderer.toneMappingExposure;
   renderer.toneMapping = THREE.NoToneMapping;   // tone mapping happens in the grade effect (HDR buffer before it)
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
   composer.setSize(W, H);
   composer.addPass(new RenderPass(scene, camera));
-  const dofE = new DepthOfFieldEffect(camera, { focusDistance: 2, focusRange: 1, bokehScale: 3.5, resolutionScale: 0.75 });
-  const dofPass = new EffectPass(camera, dofE); dofPass.enabled = false; composer.addPass(dofPass);
-  const bloomE = new BloomEffect({ mipmapBlur: true, intensity: 0.5, luminanceThreshold: 0.9, luminanceSmoothing: 0.25, radius: 0.6 });
+  const ao = new AOPass(camera, {
+    ...LOOK_PREM.ao, radius: .65, strength: .48, bias: .004,
+  });
+  const ink = new InkPass(scene, camera);
+  ink.set(LOOK_PREM.ink);
+  const lens = new LensBlur({maxCoC:18,nearScale:1.1});
+  lens.cInf = 0;
+  const bloomE = new BloomEffect({mipmapBlur:true, intensity:LOOK_BLOOM.intensity,
+    luminanceThreshold:LOOK_BLOOM.threshold, luminanceSmoothing:LOOK_BLOOM.smoothing, radius:LOOK_BLOOM.radius});
+  const styxGrade = new StyxGrade(LOOK_GRADE.day, .72);
+  styxGrade.black = LOOK_BLACK;
+  const colour = LOOK_COLOUR ? new ColourEffect(LOOK_COLOUR.day) : null;
+  composer.addPass(ao);
+  composer.addPass(ink);
+  const lensPre = new EffectPass(camera,lens.pre);
+  composer.addPass(lensPre);
+  const lensMain = new EffectPass(camera,lens.main);
+  composer.addPass(lensMain);
   const U = new Map(Object.entries({ uTime: 0, uFade: 0, uExp: 1, uTeal: 0, uWarm: 0, uCon: 1, uSat: 1, uVig: 1, uLift: new THREE.Vector3(), uSun: new THREE.Vector2(0.5, 1.2), uRays: 0,
     uShTint: new THREE.Vector3(0.82, 0.98, 1.12), uMul: new THREE.Vector3(1, 1, 1), uRes: new THREE.Vector2(W, H) }).map(([k, v]) => [k, new THREE.Uniform(v)]));
   const frag = `uniform float uTime, uFade, uExp, uTeal, uWarm, uCon, uSat, uVig, uRays; uniform vec3 uLift, uMul, uShTint; uniform vec2 uSun, uRes;
@@ -33,15 +51,57 @@ export function makePost({ renderer, scene, camera, W, H, RAYS_GLSL }) {
   class GradeEffect extends Effect { constructor() { super('GradeEffect', frag, { blendFunction: BlendFunction.NORMAL, uniforms: U }); } }
   const gradeE = new GradeEffect();
   composer.addPass(new EffectPass(camera, bloomE, gradeE));
-  composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.HIGH })));
-  const uniforms = Object.fromEntries(U);
-  const grade = { uniforms };
-  const bloomPass = { set strength(v) { bloomE.intensity = v * 1.1; }, set radius(v) { bloomE.mipmapBlurPass.radius = Math.min(0.9, 0.4 + v * 0.4); }, set threshold(v) { bloomE.luminanceMaterial.threshold = Math.min(1.5, v * 1.05); } };
-  // the old BokehPass API: focus (world distance), aperture (bigger = shallower)
-  const bokeh = { get enabled() { return dofPass.enabled; }, set enabled(v) { dofPass.enabled = v; },
-    uniforms: { focus: { set value(v) { dofE.cocMaterial.focusDistance = v; } }, aperture: { set value(a) { dofE.cocMaterial.focusRange = Math.max(0.08, 0.006 / Math.max(1e-4, a)); dofE.bokehScale = 2.5 + Math.min(3, a * 120); } }, maxblur: { set value(v) {} } } };
-  const render = () => { uniforms.uExp.value = renderer.toneMappingExposure; composer.render(); };
-  // optional ambient occlusion (n8ao) right after the scene render: contact shadows in corners / under furniture (office set, 2026-11-10)
-  const addAO = async (o = {}) => { const { N8AOPostPass } = await import('n8ao'); const ao = new N8AOPostPass(scene, camera, W, H); Object.assign(ao.configuration, { aoRadius: 0.9, distanceFalloff: 0.8, intensity: 2.6, color: new THREE.Color('#3a2a22'), halfRes: false }, o); composer.passes.splice(1, 0, ao); ao.renderToScreen = false; return ao; };
-  return { composer, grade, bloomPass, bokeh, render, addAO };
+  composer.addPass(new EffectPass(camera, styxGrade, ...(colour ? [colour] : [])));
+  composer.addPass(new EffectPass(camera,new SMAAEffect({preset:SMAAPreset.HIGH})));
+  const uniforms=Object.fromEntries(U);
+  const grade={uniforms};
+  const bloomPass={
+    set strength(value){bloomE.intensity=value*1.1;},
+    set radius(value){bloomE.mipmapBlurPass.radius=Math.min(.9,.4+value*.4);},
+    set threshold(value){bloomE.luminanceMaterial.threshold=Math.min(1.5,value*1.05);},
+  };
+  let focusEnabled=false, aperture=.01;
+  const bokeh={
+    get enabled(){return focusEnabled;},
+    set enabled(value){focusEnabled=Boolean(value);},
+    uniforms:{
+      focus:{set value(value){lens.focus=Math.max(.3,value);}},
+      aperture:{set value(value){aperture=Math.max(0,value);}},
+      maxblur:{set value(_value){}},
+    },
+  };
+  const tunedShadows = new WeakSet();
+  function render(seconds=uniforms.uTime.value) {
+    uniforms.uTime.value=seconds;
+    // Tune each shadow map once, including lights added by an episode after setup.
+    scene.traverse(light => {
+      if (!light.isLight || !light.castShadow || !light.shadow || tunedShadows.has(light.shadow)) return;
+      light.shadow.intensity *= .62;
+      light.shadow.radius = Math.max(2.3, light.shadow.radius);
+      tunedShadows.add(light.shadow);
+    });
+    const tod=uniforms.uWarm.value>.17?'golden':'day';
+    updateStyxCharacters(scene,camera,seconds,tod,Math.min(.8,uniforms.uTeal.value*.45));
+    noInkFallback(scene);
+    if (colour && LOOK_COLOUR) colour.set(LOOK_COLOUR[tod]);
+    styxGrade.set(LOOK_GRADE[tod]);
+    ao.set({focus:lens.focus});
+    lens.cInf=focusEnabled?Math.min(14,aperture*520):0;
+    lensPre.enabled=focusEnabled;
+    lensMain.enabled=focusEnabled;
+    uniforms.uExp.value=renderer.toneMappingExposure || exposure;
+    composer.render();
+  }
+  // The shared compositor already provides Styx ambient occlusion.
+  const addAO=async (_options={})=>ao;
+  return {composer,grade,bloomPass,bokeh,render,addAO};
+}
+
+/** Existing episode entry points use this to keep their cameras and environment lighting. */
+export function makeEpisodePost(renderer,scene,camera) {
+  const size=renderer.getDrawingBufferSize(new THREE.Vector2());
+  const post=makePost({renderer,scene,camera,W:size.x,H:size.y});
+  post.grade.uniforms.uVig.value=.86;
+  post.grade.uniforms.uSat.value=1.02;
+  return post;
 }
