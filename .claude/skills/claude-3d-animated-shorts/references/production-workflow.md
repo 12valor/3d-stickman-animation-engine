@@ -66,6 +66,12 @@ node --test "$engine/production/production.test.mjs" "$engine/production/acting.
 
 For a new episode replace the sample plan, scene page, mix and output paths. Run `python "$engine/production/audio.py" $plan mix.wav --voice narration-aligned.wav` to assemble the generic synthetic or file-backed sound cues. File-backed cue paths are relative to the plan. Use original or licensed recordings and record their provenance. The TUP mix uses a custom score and original procedural sounds tuned to the comedy.
 
+Use `woosh`, `ding`, `shine` and `pop` by name in `tracks.audio`. The shared mixer reads the supplied recordings from `engine/production/sounds`, even when the episode lives in a different folder. A custom mixer can load those same FLAC files. These recordings were supplied by the user. Choose cue length, level and placement to fit the action and narration.
+
+```json
+{"id":"object-reveal","start":120,"end":142,"layer":"reveal","preset":"shine","gain":0.12}
+```
+
 For a fresh narration, run the existing `tools/tts.mjs` helper from a directory containing your episode's `script.json`. It outputs `voice_raw.mp3` and `timing_raw.json`. Set `VOICE`, `LANG_CODE` and `MODEL` for your take. The helper reads the ElevenLabs key from the configured environment or the local user profile. Adjust clip timing and align words before mixing. The scoring command supports a `seed` with `subject`, `action`, `question`, `consequence` and `payoff` when you need its five opening drafts. Put scored options in `hooks` and rerun it to see the ranking.
 
 The renderer caches JPEGs per frame beneath `engine/out/frame-cache`. An interrupted capture resumes at missing frames. Selecting shots rebuilds only those frame ranges in the matching cache. If other ranges are absent, run the regular command afterward to fill them. Changes to the plan, engine sources, assets or capture resolution select a fresh cache. The runner decodes and validates the completed MP4 and writes a JSON report and a shot contact sheet next to it. Keep one GPU capture active per machine. Chrome renders the scene using WebGL and FFmpeg handles encoding and audio.

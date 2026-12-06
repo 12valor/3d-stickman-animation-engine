@@ -9,6 +9,10 @@ from scipy import signal
 
 
 RATE = 48_000
+SOUND_BANK = {
+    name: Path(__file__).resolve().parent / "sounds" / f"{name}.flac"
+    for name in ("woosh", "ding", "shine", "pop")
+}
 PRESETS = {
     # Low/high noise frequencies, tonal frequency, attack fraction, noise weight.
     "whoosh": (130, 2800, 115, .44, .90),
@@ -62,6 +66,7 @@ def mix_plan(plan, directory, voice_path=None):
     fps = plan["fps"]
     length = round(plan["duration"] * RATE)
     voice, bed = np.zeros((length, 2)), np.zeros((length, 2))
+    bank_clips = {}
     if voice_path:
         merge(voice, read_audio(voice_path), 0, length, .90)
     for index, cue in enumerate(plan["tracks"]["audio"]):
@@ -74,11 +79,20 @@ def mix_plan(plan, directory, voice_path=None):
         if not 0 <= start < stop <= length:
             raise ValueError(f"Audio cue {cue.get('id', index)} is outside the production")
         gain = cue.get("gain", .12)
+        preset = cue.get("preset")
         if cue.get("path"):
             clip = read_audio(directory / cue["path"])
-        elif cue.get("preset") in PRESETS:
+        elif preset in SOUND_BANK:
+            if preset not in bank_clips:
+                bank_clips[preset] = read_audio(SOUND_BANK[preset])
+            clip = bank_clips[preset]
+            if len(clip) > stop - start:
+                clip = clip[:stop - start].copy()
+                tail = min(len(clip), round(RATE * .012))
+                clip[-tail:] *= np.linspace(1, 0, tail, dtype=clip.dtype)[:, None]
+        elif preset in PRESETS:
             pan = np.clip(cue.get("pan", 0), -1, 1)
-            clip = effect(cue["preset"], stop - start, index)[:, None] * np.sqrt([(1-pan)/2, (1+pan)/2])
+            clip = effect(preset, stop - start, index)[:, None] * np.sqrt([(1-pan)/2, (1+pan)/2])
         else:
             raise ValueError(f"Audio cue {cue.get('id', index)} needs a path or a known preset")
         merge(voice if layer == "narration" else bed, clip, start, stop - start, gain)
