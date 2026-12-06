@@ -4,6 +4,8 @@ node_modules/
 !/engine/assets/
 !/engine/film/
 !/engine/production/
+!/engine/styx/
+/engine/styx/local/
 engine/assets/rigs/*.glb
 engine/assets/horse/*.glb
 engine/film/*.ttf

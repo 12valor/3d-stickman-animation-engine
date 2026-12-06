@@ -1,6 +1,6 @@
 ---
 name: 3d-stickman-animation-engine
-description: Create, revise, preview, and render local 3D animated shorts with the Office Click engine, including narration, captions, character animation, camera, and sound.
+description: Create, revise, preview, and render local 3D animated shorts with the Styx character and effects pipeline, including narration, captions, character animation, camera, and sound.
 ---
 
 # 3D Stickman Animation Engine
@@ -9,4 +9,4 @@ Work from the repository root. For a new or revised animation, read the [Office 
 
 - For installation and the first render in Antigravity, follow the [Windows setup guide](../../../ANTIGRAVITY.md).
 - For an existing episode, locate its scene entry page, production plan, and narration or mix before editing. Preserve the user's source recording and prior exports.
-- For a new short, create an external workspace with `engine/production/new-episode.cjs`. Keep episode code, narration, caches and renders outside the Git checkout. Keep acting, camera, effects, captions, and sound on the same frame timeline. Render a preview and verify the final MP4 before handing it over.
+- For a new short, create an external workspace with `engine/production/new-episode.cjs` and use its Styx scene and plan. Keep episode code, narration, caches and renders outside the Git checkout. Keep acting, camera, effects, captions, and sound on the same frame timeline. Render a preview and verify the final MP4 before handing it over.

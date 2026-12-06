@@ -11,6 +11,7 @@
 //   // custom face: o.face = g => { SR.eyes(g, { px, py }); SR.smile(g); }  ·  SR.RIM.dir/col/kdir/kcol = rim lights (view space)
 // Look-dev notes: RIM.dir is in VIEW space; set it per shot toward the key light. Limbs are 1.3–1.9 cm sticks (owner: "chân tay que nhỏ").
 import * as THREE from 'three';
+import {bindStyxVisual} from './styx/characters.mjs';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -321,9 +322,13 @@ function build(o, pos = new THREE.Vector3(), ry = 0) {
       const vis = mesh(new THREE.CylinderGeometry(r * 0.75, r * 0.75, 0.012, 20, 1, false, -Math.PI / 2, Math.PI), hm2, { ink: 0.003 }); vis.position.set(0, r * 0.4, r * 0.62); vis.rotation.x = 0.12; head.add(vis);
       const star = mesh(new THREE.CylinderGeometry(r * 0.11, r * 0.11, 0.008, 5), toon('#d3262c', { rim: 0 }), { cast: false }); star.rotation.x = Math.PI / 2; star.position.set(0, r * 0.66, r * 1.04); head.add(star); } }
   B('Head').attach(head);
+  const restBones = [];
+  if (o.styxResetClip) root.traverse(object => {
+    if (object.isBone) restBones.push([object, object.position.clone(), object.quaternion.clone(), object.scale.clone()]);
+  });
   const mixer = new THREE.AnimationMixer(root); const actions = Object.fromEntries(Object.keys(CLIPS).map(k => [k, mixer.clipAction(CLIPS[k])]));
   if (o.clip) { actions[o.clip].play(); mixer.setTime(o.at || 0); }
-  return { dyn, root, head, hm, faceMesh, mixer, actions, bone: n => bone(root, n), opts: o };
+  return bindStyxVisual(scene, { dyn, root, head, hm, faceMesh, mixer, actions, restBones, bone: n => bone(root, n), opts: o });
 }
 
 // ---------- procedural work poses on top of the clips (for scenes Xbot has no clip for) ----------
@@ -383,21 +388,16 @@ function pose(c, name, t, o = {}) {
 // reset(c): restore the idle snapshot (seek-safe base for custom poses)
 function reset(c, clip = 'idle', at = 0.4) { clipAt(c, clip, at); }
 // updateLimbs(c): RicksClips mode — upper arms / thighs drawn from a point ON the torso to the elbow / knee (call after posing)
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
-const _n0 = new THREE.Vector3(), _n1 = new THREE.Vector3(), _n2 = new THREE.Vector3(), _nc = new THREE.Vector3();
-function noodle(c, sc) { if (!c._nd) { c._nd = {}; for (const sd of ['Left', 'Right']) for (const k of ['arm', 'leg']) { const a = c.dyn.find(d => d.side === sd && d.kind === k), b = c.dyn.find(d => d.side === sd && d.kind === (k === 'arm' ? 'fore' : 'shin'));
-      if (!a || !b) continue; const m = new THREE.Mesh(new THREE.BufferGeometry(), a.mesh.material); m.castShadow = true; scene.add(m); const ink2 = c.opts.inkPx ? new THREE.Mesh(m.geometry, inkPx(c.opts.inkPx * 0.7)) : null; if (ink2) m.add(ink2); c._nd[sd + k] = { a, b, m, ink2, r: a.r }; } }
-  for (const key in c._nd) { const N = c._nd[key]; N.a.mesh.visible = N.b.mesh.visible = false; N.m.visible = c.root.visible; if (!c.root.visible) continue;
-    N.a.from.getWorldPosition(_n0); N.a.to.getWorldPosition(_n1); N.b.to.getWorldPosition(_n2);
-    _nc.copy(_n0).add(_n2).multiplyScalar(0.5); const ctrl = _n1.clone().add(_n1.clone().sub(_nc).multiplyScalar(0.55));   // bow out past the joint: a soft noodle bend, never a sharp elbow/knee
-    const curve = new THREE.QuadraticBezierCurve3(_n0.clone(), ctrl, _n2.clone()); const g = new THREE.TubeGeometry(curve, 14, N.r * sc, 7, false);
-    N.m.geometry.dispose(); N.m.geometry = g; if (N.ink2) N.ink2.geometry = g; } }
-function updateLimbs(c) { if (!c.dyn) return; c.root.updateMatrixWorld(true); const sc = c.root.scale.x; if (c.opts.noodle) { for (const d of c.dyn) { d.from.getWorldPosition(_a); d.to.getWorldPosition(_b); d.mesh.position.copy(_a); } noodle(c, sc); return; }
-  for (const d of c.dyn) { d.mesh.visible = c.root.visible; if (!c.root.visible) continue; d.from.getWorldPosition(_a); d.to.getWorldPosition(_b);
-    const L = _a.distanceTo(_b); d.mesh.position.copy(_a); d.mesh.quaternion.setFromUnitVectors(_y, _b.sub(_a).normalize()); d.mesh.scale.set(sc, Math.max(L, 1e-3), sc);
-    d.cap.scale.set(1, sc / Math.max(L, 1e-3), 1); d.cap.position.y = 1; } }
+// Skeletal clips provide pose and prop anchors for migrated timelines.
+function updateLimbs(c) { c.root.updateMatrixWorld(true); }
 // clipAt(c, clip, t): sample a Mixamo clip straight into the bones (no mixer cache, so it mixes safely with IK poses)
-function clipAt(c, clip, t) { if (!c._tr) c._tr = {}; if (!c._tr[clip]) { const cl = CLIPS[clip]; c._tr[clip] = { dur: cl.duration, tr: cl.tracks.map(tk => { const pn = THREE.PropertyBinding.parseTrackName(tk.name); const b = c.root.getObjectByName(pn.nodeName); return b ? [b, pn.propertyName, tk.createInterpolant(), tk.ValueTypeName] : null; }).filter(Boolean) }; }
+function clipAt(c, clip, t) {
+  for (const [bone, position, rotation, scale] of c.restBones) {
+    bone.position.copy(position);
+    bone.quaternion.copy(rotation);
+    bone.scale.copy(scale);
+  }
+  if (!c._tr) c._tr = {}; if (!c._tr[clip]) { const cl = CLIPS[clip]; c._tr[clip] = { dur: cl.duration, tr: cl.tracks.map(tk => { const pn = THREE.PropertyBinding.parseTrackName(tk.name); const b = c.root.getObjectByName(pn.nodeName); return b ? [b, pn.propertyName, tk.createInterpolant(), tk.ValueTypeName] : null; }).filter(Boolean) }; }
   const T = c._tr[clip], tt = ((t % T.dur) + T.dur) % T.dur;
   for (const [b, prop, ip] of T.tr) { const v = ip.evaluate(tt); if (prop === 'quaternion') b.quaternion.set(v[0], v[1], v[2], v[3]); else if (prop === 'position') b.position.set(v[0], v[1], v[2]); else if (prop === 'scale') b.scale.set(v[0], v[1], v[2]); }
   c.root.updateMatrixWorld(true); }

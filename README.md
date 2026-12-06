@@ -1,6 +1,6 @@
 # 3D Stickman Animation Engine
 
-A local three.js animation engine with Office Click as its starter scene. The bundled preview is a silent 10-second vertical MP4 at 540 × 960 and 24 fps.
+A local Three.js animation engine using Styx camera-facing characters in 3D sets. Office Click is the example production. The bundled preview is a silent 10-second vertical MP4 at 540 × 960 and 24 fps.
 
 ## Set up on Windows with Antigravity, Claude Code, or Codex
 
@@ -49,7 +49,8 @@ Install Git for Windows, Node.js with npm, Python 3, Chrome, and FFmpeg with `ff
 
 ```bash
 skill='.claude/skills/claude-3d-animated-shorts'
-npm ci --prefix "$skill/engine"
+npm ci --prefix "$skill/engine" --ignore-scripts
+npm run styx:setup --prefix "$skill/engine" -- "/absolute/path/to/animated-shorts-kit/code"
 PYTHON=python bash "$skill/scripts/fetch-assets.sh"
 ```
 
@@ -98,9 +99,17 @@ $engine = '.claude/skills/claude-3d-animated-shorts/engine'
 $episode = node "$engine/production/new-episode.cjs" my-short
 ```
 
-Keep scene code and the timeline in the episode's `scene` folder and write previews, final videos, and QA into its `renders` folder. Keep narration and other private inputs alongside those folders. Both render entry points enforce external output paths.
+The new-episode command creates a working Styx scene and plan in the episode’s `scene` folder. Keep scene code and the timeline there and write previews, final videos, and QA into its `renders` folder. Keep narration and other private inputs alongside those folders. Both render entry points enforce external output paths.
 
 The production workflow uses a shared frame timeline for spoken beats, camera, action, effects, audio and captions. The renderer supports full animatics, resumable frame caching, selected shot regeneration and final export with a media report. See the [production workflow](.claude/skills/claude-3d-animated-shorts/references/production-workflow.md) and the [reference research and engine audit](.claude/skills/claude-3d-animated-shorts/references/production-research.md).
+
+## Styx production
+
+Provide the installed Styx Animated Shorts Kit v2 `code` directory to `npm run styx:setup`. The command generates an ignored, local browser bundle from the kit’s Full character, face-light, ink, lens, AO, and color modules. It uses the same versions of Three.js and postprocessing as the audited kit.
+
+New scenes use `createStyxActor` for pose cues and `makeStyxEffects` for frame-addressable particles and wind. The production runner still accepts the existing plan format. Each new episode gets an editable `scene/cast.json` with its own starter cast. To design a character, call `defineStyxCharacter(id, {base, look, shape})` before creating it. Choose an existing Styx base and adjust the outfit, palette, hair, accessories, and silhouette. Use the returned ID as the actor’s `who`.
+
+The migrated Office Click viewer and the production copies use the same Styx compositor. The existing authored clips and world-space prop anchors remain available as a pose source for migrated scenes. Rendered media and episode source copies stay in the external production workspace.
 
 ## Source
 

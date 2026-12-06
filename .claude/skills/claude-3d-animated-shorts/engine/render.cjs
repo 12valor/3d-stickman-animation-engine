@@ -23,12 +23,47 @@ const CHROME = process.env.CHROME || ['C:/Program Files/Google/Chrome/Applicatio
   const failures = [];
   page.on('requestfailed', r => failures.push(r.url()));
   page.on('response', r => { if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) failures.push(`HTTP ${r.status()} ${r.url()}`); });
-  page.on('pageerror', e => failures.push(e.message));
+  page.on('pageerror', e => failures.push(e.stack || e.message));
   page.on('console', m => console.log('console:', m.text()));
   await page.goto(`http://127.0.0.1:${port}/${process.env.PAGE || "index.html"}?w=${w}&h=${h}&look=${process.env.LOOK || 'c'}&style=${process.env.STYLE || 'ph'}${process.env.XQ || ''}`);
   await page.waitForFunction('window.ready', { timeout: 30000 }).catch(error => {
     throw new Error(failures.join('\n') || error.message);
   });
+  if (process.env.CHECK_STYX_SEEK) {
+    const duration = await page.evaluate(() => window.DUR);
+    const sample = Math.min(.48, duration / 4);
+    const get = seconds => page.evaluate(t => window.frame(t), seconds);
+    const first = await get(sample);
+    await get(duration * .72);
+    const second = await get(sample);
+    if (first === second) console.log('Seek check passed at '+sample+'s');
+    else {
+      const difference = await page.evaluate(async (a,b) => {
+        const canvas=document.createElement('canvas');
+        canvas.width=96; canvas.height=170;
+        const ctx=canvas.getContext('2d',{willReadFrequently:true});
+        async function pixels(source) {
+          const image=await createImageBitmap(await (await fetch(source)).blob());
+          ctx.drawImage(image,0,0,canvas.width,canvas.height);
+          image.close();
+          return ctx.getImageData(0,0,canvas.width,canvas.height).data;
+        }
+        const x=await pixels(a), y=await pixels(b);
+        let error=0;
+        for(let i=0;i<x.length;i++) error+=(x[i]-y[i])**2;
+        return Math.sqrt(error/x.length)/255;
+      },first,second);
+      const status=difference<.004 ? 'Seek check passed within image tolerance' : 'Review seek variation';
+      console.log(status+' at '+sample+'s (RMS '+difference.toFixed(5)+')');
+      if (difference>=.004 && process.env.STYX_SEEK_REVIEW_DIR) {
+        const review=outsideRepository(process.env.STYX_SEEK_REVIEW_DIR);
+        fs.mkdirSync(review,{recursive:true});
+        for(const [name,result] of [['direct',first],['after-cut',second]]) {
+          fs.writeFileSync(path.join(review,name+'.jpg'),Buffer.from(result.split(',')[1],'base64'));
+        }
+      }
+    }
+  }
   if (frameCache) {
     const directory = frameCache;
     const total = Math.round((await page.evaluate(() => window.DUR)) * +fps);
@@ -59,7 +94,7 @@ const CHROME = process.env.CHROME || ['C:/Program Files/Google/Chrome/Applicatio
   }
   fs.mkdirSync(path.dirname(output), { recursive: true });
   if (stills.length) {
-    for (const s of stills) { const d = await page.evaluate(t => window.frame(t), +s); fs.writeFileSync(path.join(path.dirname(output), `still-${s}.jpg`), Buffer.from(d.split(',')[1], 'base64')); }
+    for (const s of stills) { const d = await page.evaluate(t => window.frame(t), +s); if (!d.startsWith('data:image/jpeg;base64,')) throw new Error('Invalid JPEG at '+s); fs.writeFileSync(path.join(path.dirname(output), `still-${s}.jpg`), Buffer.from(d.split(',')[1], 'base64')); }
   } else {
     const dur = await page.evaluate(() => window.DUR), n = Math.round(dur * +fps), t0 = Date.now();
     const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', fps, '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', output]);
