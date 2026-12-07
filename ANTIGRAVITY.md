@@ -28,9 +28,12 @@ In **Git Bash** at the same root, install the npm dependencies and fetch the ext
 
 ```bash
 skill='.claude/skills/claude-3d-animated-shorts'
-npm ci --prefix "$skill/engine"
+npm ci --prefix "$skill/engine" --ignore-scripts
+npm run styx:setup --prefix "$skill/engine"
 PYTHON=python bash "$skill/scripts/fetch-assets.sh"
 ```
+
+Styx setup uses the `animated-shorts-kit.zip` at the checkout root and needs Python 3 on PATH.
 
 For production audio and caption utilities, install the Python packages with the same interpreter Antigravity will use.
 

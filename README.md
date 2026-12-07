@@ -50,7 +50,7 @@ Install Git for Windows, Node.js with npm, Python 3, Chrome, and FFmpeg with `ff
 ```bash
 skill='.claude/skills/claude-3d-animated-shorts'
 npm ci --prefix "$skill/engine" --ignore-scripts
-npm run styx:setup --prefix "$skill/engine" -- "/absolute/path/to/animated-shorts-kit/code"
+npm run styx:setup --prefix "$skill/engine"
 PYTHON=python bash "$skill/scripts/fetch-assets.sh"
 ```
 
@@ -137,7 +137,7 @@ The editable episode and MP4 live in the external `ww1-fake-heads` production fo
 
 ## Styx production
 
-Provide the installed Styx Animated Shorts Kit v2 `code` directory to `npm run styx:setup`. The command generates an ignored, local browser bundle from the kit’s Full character, face-light, ink, lens, AO, and color modules. It uses the same versions of Three.js and postprocessing as the audited kit.
+Run `npm run styx:setup` from the engine directory to build from the complete `animated-shorts-kit.zip` in the checkout root. Setup extracts the ZIP to a temporary folder using Python 3 and builds a local browser bundle from the kit’s Full character, face-light, ink, lens, AO, and color modules. To use a separate copy, pass the extracted kit’s `code` directory or ZIP path after `--`. It uses the same versions of Three.js and postprocessing as the audited kit.
 
 New scenes use `createStyxActor` for pose cues and `makeStyxEffects` for frame-addressable particles and wind. The production runner still accepts the existing plan format. Each new episode gets an editable `scene/cast.json` with its own starter cast. To design a character, call `defineStyxCharacter(id, {base, look, shape})` before creating it. Choose an existing Styx base and adjust the outfit, palette, hair, accessories, and silhouette. Use the returned ID as the actor’s `who`.
 
