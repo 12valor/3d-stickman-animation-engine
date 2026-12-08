@@ -4,75 +4,61 @@ A local Three.js animation engine using Styx camera-facing characters in 3D sets
 
 ## Set up on Windows with Antigravity, Claude Code, or Codex
 
-Use a local session on the PC that will render the video. The same prompts work in all three agents.
+Use a local session on the computer that will render the video. Install Git for Windows, Node.js with npm, Python 3, Google Chrome, and FFmpeg with `ffprobe` on PATH. Node.js 22 was used to verify the setup.
 
-### Step 1 — Create a Desktop folder and clone the repo
+### 1. Clone or update the repository
 
-1. On your Windows Desktop, create a folder named `Animation Projects`.
-2. Open Antigravity. Choose **New Project → Add Folder**, select `Animation Projects`, then click **Create**. Use **Local** mode if prompted. In Claude Code or Codex, open the same folder as your workspace.
-3. Paste this into the project's agent chat.
-
-```text
-Clone the private GitHub repository below into this project's folder.
-Create the checkout in a subfolder named 3d-stickman-animation-engine.
-https://github.com/12valor/3d-stickman-animation-engine.git
-
-If a local checkout already exists, give me its full path so I can
-reuse it. Tell me if I need to sign in to GitHub or install Git for Windows.
-```
-
-To clone manually, open PowerShell in `Animation Projects` and run `git clone https://github.com/12valor/3d-stickman-animation-engine.git`. Use a GitHub account with access to the private repository.
-
-### Step 2 — Open the checkout as your local workspace
-
-Open the cloned `3d-stickman-animation-engine` folder in your agent. If you are reusing an existing checkout, open the path the agent reported. The folder you open should contain this README. If the agent prompts for access to the external productions workspace, allow access to `%USERPROFILE%\Stickman Productions` or the external folder you configured.
-
-### Step 3 — Set up the engine and verify your GPU
-
-Paste this into the chat for the open workspace.
-
-```text
-Set up the 3D Stickman Animation Engine. Read README.md and
-.claude/skills/claude-3d-animated-shorts/SKILL.md directly.
-Follow the setup and smoke test commands in the README. Check the
-required tools, install the engine dependencies, and fetch any
-missing assets. Run the hardware check and starter render. Report
-the detected GPU, the full MP4 path, and the ffprobe results.
-```
-
-The starter render is silent and requires no API key. Expect a 10-second MP4 with 120 frames at 270 × 480 and 12 fps. Chrome requests the high-performance GPU for WebGL rendering, and FFmpeg encodes the MP4 on the CPU. The production renderer logs the WebGL adapter it actually uses as `Capture GPU`.
-
-<details>
-<summary>Setup and smoke test commands</summary>
-
-Install Git for Windows, Node.js with npm, Python 3, Chrome, and FFmpeg with `ffprobe` on PATH. Node.js 22 was used to verify the Windows setup. From the repository root in **Git Bash**, install the Node dependencies and fetch the shared assets.
-
-```bash
-skill='.claude/skills/claude-3d-animated-shorts'
-npm ci --prefix "$skill/engine" --ignore-scripts
-npm run styx:setup --prefix "$skill/engine"
-PYTHON=python bash "$skill/scripts/fetch-assets.sh"
-```
-
-From the repository root in **PowerShell**, install the production audio and caption dependencies, then run the hardware check and smoke test. Adjust the Chrome path if needed.
+Open PowerShell in your projects folder. Use a GitHub account with access to the repository.
 
 ```powershell
-python -m pip install numpy scipy soundfile Pillow
-$engine = '.claude/skills/claude-3d-animated-shorts/engine'
-$env:CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
-node "$engine/production/render-production.cjs" --hardware
-
-$env:XQ = '&viewer=1&skit=1'
-node "$engine/render.cjs" setup-smoke.mp4 270 480 12
-Remove-Item Env:XQ
-
-$productions = if ($env:STICKMAN_PRODUCTIONS_DIR) { $env:STICKMAN_PRODUCTIONS_DIR } else { Join-Path $env:USERPROFILE 'Stickman Productions' }
-ffprobe -v error -select_streams v:0 -show_entries 'stream=width,height,r_frame_rate,nb_frames:format=duration' -of compact "$productions/starter/setup-smoke.mp4"
+git clone https://github.com/12valor/3d-stickman-animation-engine.git
+cd 3d-stickman-animation-engine
 ```
+
+If you already have a checkout, open it and run `git switch main` followed by `git pull --ff-only`. Open the checkout root as the workspace in your agent.
+
+### 2. Build Styx from the included kit
+
+Run this from the checkout root in PowerShell.
+
+```powershell
+$engine = '.claude/skills/claude-3d-animated-shorts/engine'
+
+Test-Path -LiteralPath './animated-shorts-kit.zip'
+npm.cmd ci --prefix $engine --ignore-scripts
+npm.cmd run styx:setup --prefix $engine
+```
+
+The ZIP check should print `True`. Setup uses Python 3 to unpack the [included Styx ZIP](animated-shorts-kit.zip) temporarily and builds the browser runtime at `$engine/styx/local/kit.mjs`. If you see **Styx archive is missing**, check that you opened the latest `main` checkout and that the ZIP is at its root. If an old `STYX_KIT_CODE` setting points to a different location, clear it with `Remove-Item Env:STYX_KIT_CODE` and rerun setup.
+
+### 3. Render a silent smoke test
+
+Use the same PowerShell session. If `setup-smoke` already exists in your productions folder, use a new name in the `new-episode.cjs` command. If Chrome is installed in a custom location, set `$env:CHROME` to its executable path first.
+
+```powershell
+node "$engine/production/render-production.cjs" --hardware
+$episode = node "$engine/production/new-episode.cjs" setup-smoke
+$video = Join-Path $episode 'renders/setup-smoke.mp4'
+node "$engine/production/render-production.cjs" "$episode/scene/plan.json" $video --preview
+ffprobe -v error -select_streams v:0 -show_entries 'stream=width,height,r_frame_rate,nb_frames:format=duration' -of compact $video
+```
+
+Expect a 4-second, 432 × 768 MP4 with 120 frames at 30 FPS. This test uses the bundled Styx runtime and requires no API key or shared asset download. Look for `Capture GPU` in the render log to identify the adapter that Chrome actually used.
+
+<details>
+<summary>Optional dependencies for Office Click and audio tools</summary>
+
+For the Office Click viewer and other scenes that reference the shared assets, run this from the checkout root in **Git Bash**.
+
+```bash
+PYTHON=python bash .claude/skills/claude-3d-animated-shorts/scripts/fetch-assets.sh
+```
+
+For the Python audio and caption tools, run `python -m pip install numpy scipy soundfile Pillow`.
 
 </details>
 
-### Step 4 — Give your agent a video brief
+### 4. Give your agent a video brief
 
 ```text
 Read .claude/skills/claude-3d-animated-shorts/SKILL.md and follow
