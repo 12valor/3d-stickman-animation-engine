@@ -2,7 +2,24 @@
 
 A local Three.js animation engine using Styx camera-facing characters in 3D sets. Office Click is the example production. The bundled preview is a silent 10-second vertical MP4 at 540 × 960 and 24 fps.
 
-## Set up on Windows with Antigravity, Claude Code, or Codex
+## Quick start — paste one prompt
+
+Open a local Windows workspace in Antigravity, Claude Code, Codex, or another coding agent with terminal access. Paste the prompt below and let the agent run setup. If the app asks for permission to run a command or GitHub requires sign-in, follow its prompt.
+
+```text
+Set up YouTubeStickman on this Windows PC. Run the setup yourself using your terminal.
+
+Check for Git, Node.js and npm, Python 3, Chrome, and FFmpeg with ffprobe. Install missing tools using the Windows package manager where available.
+
+Clone https://github.com/12valor/3d-stickman-animation-engine.git from main into my workspace. If a checkout already exists, reuse it and update it if safe. Preserve local changes.
+
+Follow the README's Manual setup commands to install dependencies, build Styx from the included ZIP, and render the silent smoke test. Use a new episode name if the test folder already exists. Verify that the MP4 is 4 seconds at 432 × 768 and 30 FPS, with 120 frames.
+
+Finish by giving me the local MP4 path and the GPU shown in the render log. Ask me to act only if sign-in, an approval, or a step you cannot perform blocks setup.
+```
+
+<details>
+<summary>Manual setup commands</summary>
 
 Use a local session on the computer that will render the video. Install Git for Windows, Node.js with npm, Python 3, Google Chrome, and FFmpeg with `ffprobe` on PATH. Node.js 22 was used to verify the setup.
 
@@ -45,8 +62,7 @@ ffprobe -v error -select_streams v:0 -show_entries 'stream=width,height,r_frame_
 
 Expect a 4-second, 432 × 768 MP4 with 120 frames at 30 FPS. This test uses the bundled Styx runtime and requires no API key or shared asset download. Look for `Capture GPU` in the render log to identify the adapter that Chrome actually used.
 
-<details>
-<summary>Optional dependencies for Office Click and audio tools</summary>
+### Optional dependencies for Office Click and audio tools
 
 For the Office Click viewer and other scenes that reference the shared assets, run this from the checkout root in **Git Bash**.
 
@@ -58,7 +74,7 @@ For the Python audio and caption tools, run `python -m pip install numpy scipy s
 
 </details>
 
-### 4. Give your agent a video brief
+## Give your agent a video brief
 
 ```text
 Read .claude/skills/claude-3d-animated-shorts/SKILL.md and follow
