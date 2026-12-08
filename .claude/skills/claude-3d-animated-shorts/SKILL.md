@@ -46,15 +46,18 @@ Use `makeEpisodePost` for the shared grade, outline, ambient occlusion, focus an
 
 Migrated scenes use the old clips for pose and prop anchors. Author new scenes with Styx actors. Use the viewer or short preview renders to inspect the cast from several angles.
 
-## 3. Sets and look
+## 3. Sets, living environments and composition
+- **Three-layer spatial depth (mandatory for every wide & medium shot):**
+  - **Foreground:** framing architectural elements, railings, café tables/chairs, flowerpots, streetlamps, or railings that establish perspective and parallax without blocking character faces.
+  - **Midground:** main characters, story props, active storefronts/sidewalks, parked or moving period vehicles, and strolling background NPCs.
+  - **Background:** iconic landmarks framed naturally by multi-story architecture, trees, distant city skyline, layered drifting clouds, and subtle flying birds.
+- **No empty stages:** Avoid uninterrupted flat ground planes, isolated landmarks, blank solid-color cyan skies, or featureless boxes. Use `/styx/environment.mjs` (`createSkyDome`, `applyEnvironmentLighting`, `createSwayingTree`, `createFlowerpot`, `createParkBench`, `createDecorativeFence`, `createVintageBicycle`, `createSteamWisps`, `staggeredActivity`) to build a natural gradient sky dome, warm daylight, atmospheric perspective, and staggered background motion.
+- **Living background activity:** Keep trees swaying gently, awnings/newspapers reacting to breeze, clouds drifting, steam rising from hot drinks, vehicles cruising in background lanes, and supporting crowds/diners/waiters acting on staggered, non-synchronized cycles.
+- **Furniture & camera discipline:** Size tables, chairs, and counters accurately so furniture never intersects or hides character expressions. Keep recognizable environment details visible even in close-ups. Avoid modern objects in historical eras. Honor explicit user overrides (e.g., disabling vignette).
 - **Office or home** (`?viewer=1[&set=home]`): walls, floor, windows with sun shafts and a floor patch, a ceiling and lights. Furniture comes from Kenney and KayKit (CC0) through `put(kit, name, x, z, ry, {k, y})`. One scale per kit keeps proportions. Props use real PBR materials with no ink, so the world reads as lit 3D and only the people are flat.
-- **Lighting** was measured against 12 reference Shorts (average luma about 112 of 255):
-  - exposure 0.42, saturation 1.2, contrast 1.22, warm 0.07, vignette 0.55;
-  - warm sun `#ffd29a` through the windows, cool blue hemisphere fill;
-  - `RoomEnvironment` at 0.55 and the shared Styx ambient occlusion pass.
-  - Use `&light=bright` for the old bright look.
+- **Lighting** defaults: use `applyEnvironmentLighting` from `/styx/environment.mjs` (`daylight`, `golden-dream`, `grand-interior`, `station-hall`) for outdoor/historical worlds, or the Office Click indoor look (`exposure 0.42, saturation 1.2, contrast 1.22, warm 0.07`, warm sun `#ffd29a`, cool hemisphere fill).
 - **Outdoor rail world** (`world.js`): track, telegraph poles, a day or dusk sky, a train. `?chase=1` adds a desert recolour, mesas, saguaros, a steam train and galloping horses (test only).
-- **Avoid:** fast physical action such as riding, fighting, precise hand grips, or animals as leads. Keep it to 2–4 people in one place, around one object or phenomenon.
+- **Avoid:** fast physical action such as riding, fighting, precise hand grips, or animals as leads. Keep hero acting to 2–4 leads while background NPCs enrich the setting.
 
 ## 4. Shots
 Write each shot as `shot(t0, (t) => { …pose people…; look(camPos, target, fov); })`.
