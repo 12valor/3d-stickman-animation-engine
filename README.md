@@ -1,3 +1,5 @@
+# UPDATED STEP NA TO GUYS, ONE PROMPT NALANG ANG PI-PASTE NIYO SA MGA AI NIYO
+
 # 3D Stickman Animation Engine
 
 Create vertical 3D shorts with Styx characters and Three.js. Watch [Office Click](office-click.mp4), the included silent demo.
