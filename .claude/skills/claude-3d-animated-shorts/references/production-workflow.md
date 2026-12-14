@@ -27,6 +27,15 @@ The skill directs the story and builds the episode. Three.js runs the scene, the
 
 The plan uses inclusive start frames and exclusive end frames. Use the [timeline schema](../engine/production/SCHEMA.md) and tests in `engine/production`. Human or agent judgment still selects the story, builds bespoke sets, resolves exact hand contact and approves composition.
 
+## Styx performance and set handoff
+
+- Use the native Styx limb and hand cards in every shot, including background performers. For new stickman characters set `bigArms: false`. Set `actor.state.hands` to an object with optional `left` and `right` fields using `relaxed`, `grip`, `open`, `point`, or `thumb`. The engine keeps the pose preset on an unspecified side. Rest the off-hand naturally and reserve raised gestures for a visible action.
+- Keep props in the Three.js depth pass. Use `actor.attachProp('rightHand', prop)` with the model origin at the grip, and use its returned detach function at the handoff. Author the reach, contact, shift of weight, and release. Check the fingers, handle, sleeves, and prop from the final camera around those frames.
+- Give each actor a consistent height and an explicit support surface for the shot. For grounded shots set `actor.state.staging = {floorY, radius, obstacles}` with X/Z bounds `{minX,maxX,minZ,maxZ}` in world coordinates. That clears the actor's root against the authored bounds. Review arms, clothes, handheld props, and the path between key poses separately. Compare adult characters on the same footing plane. Stage swaddled infants in a supported cradle, bassinet, or caregiver hold, and check the supporting hands and head support from the final camera.
+- Author substantial settings as editable Blender geometry and export self-contained GLBs. Keep the GLBs in the episode's `scene` folder and declare paths relative to the plan. The starter loads a GLB named in its opening environment's `path` field. For multiple locations call `loadStyxSet` from `/styx/set-model.mjs` per set and activate the relevant model and authored animation at the shot boundary. Stage background movement such as cloth, crowds, and foliage on the episode clock so seeking reproduces the same composition.
+- Use the set's key and fill to give the native face cards soft directional falloff. `addStyxLighting` binds its sun to the Styx face shader. For a custom directional key, call `setStyxFaceKey(scene, light)` from `/styx/lighting.mjs`. Check face shading in bright and dim setups before the full render.
+- Use the supplied narration as the timing reference and cue Foley to the visible contacts. For narration and sound effects only, put score cues on the `music` layer and run the shared mixer with `--no-music`. Keep room tone and action cues on their own layers. Review each shot for the intended action and continuity, with consecutive frames around grips, handoffs, furniture, and infant support. Record which bounds and frames were checked.
+
 ## Commands on Windows
 
 Run these from the repository root after the normal asset and npm setup in the root README. Python audio helpers use NumPy and SciPy.
@@ -50,6 +59,8 @@ node $runner $plan --validate
 
 # Build a mix using the episode's frame cues and aligned narration.
 python "$engine/production/audio.py" $plan $mix --voice "$episode/narration-aligned.wav"
+
+# Append --no-music for a narration and sound effects cut.
 
 # Full running animatic and final.
 node $runner $plan "$episode/renders/preview.mp4" --preview --audio $mix

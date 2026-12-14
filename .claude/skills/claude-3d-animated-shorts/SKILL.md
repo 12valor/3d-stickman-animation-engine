@@ -40,6 +40,8 @@ Use the requested runtime. For a narrated short with no specified length, start 
 
 ## 2. Styx characters and effects
 
+Use the [Styx performance and set handoff](references/production-workflow.md#styx-performance-and-set-handoff) for native hands, prop anchors, supported infant staging, height continuity, Blender environments, and Foley. Apply the shot review across the whole film, including background performances and held contacts.
+
 Use `createStyxActor(scene, {who, p, act, expr, lf, gaze})` from `/styx/characters.mjs`. Use cast.json to design a lead for each story. Register each design with defineStyxCharacter and choose a Styx base to retain the rig, materials, and facial animation. Change the actor’s `state` at the current frame to direct acting, expressions and gaze. `getAnchor` returns world coordinates for `head`, `leftHand`, `rightHand`, `leftFoot` or `rightFoot` after posing.
 
 Use `makeEpisodePost` for the shared grade, outline, ambient occlusion, focus and bloom pipeline. Use `makeStyxEffects` for procedural wind and debris. Set effect time by frame, and align the origin with the relevant hand, prop, or point of impact. The generated episode scene demonstrates both systems.
@@ -57,7 +59,7 @@ Migrated scenes use the old clips for pose and prop anchors. Author new scenes w
 - **Office or home** (`?viewer=1[&set=home]`): walls, floor, windows with sun shafts and a floor patch, a ceiling and lights. Furniture comes from Kenney and KayKit (CC0) through `put(kit, name, x, z, ry, {k, y})`. One scale per kit keeps proportions. Props use real PBR materials with no ink, so the world reads as lit 3D and only the people are flat.
 - **Lighting** defaults: use `applyEnvironmentLighting` from `/styx/environment.mjs` (`daylight`, `golden-dream`, `grand-interior`, `station-hall`) for outdoor/historical worlds, or the Office Click indoor look (`exposure 0.42, saturation 1.2, contrast 1.22, warm 0.07`, warm sun `#ffd29a`, cool hemisphere fill).
 - **Outdoor rail world** (`world.js`): track, telegraph poles, a day or dusk sky, a train. `?chase=1` adds a desert recolour, mesas, saguaros, a steam train and galloping horses (test only).
-- **Avoid:** fast physical action such as riding, fighting, precise hand grips, or animals as leads. Keep hero acting to 2–4 leads while background NPCs enrich the setting.
+- Keep complex contacts readable with a simple native grip and a clear support pose. Keep hero acting to 2–4 leads while background NPCs enrich the setting.
 
 ## 4. Shots
 Write each shot as `shot(t0, (t) => { …pose people…; look(camPos, target, fov); })`.

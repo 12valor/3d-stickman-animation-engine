@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {Character, LOOKS, SHAPES, LOOK_LIGHT, setFaceLight, withCardTree} from './local/kit.mjs';
-import {poseAngles, styxExpression, viewFor} from './styx-motion.mjs';
+import {applyStyxHands, placeStyxRoot, poseAngles, styxExpression, viewFor} from './styx-motion.mjs';
+import {getStyxFaceKey} from './lighting.mjs';
 
 import {registerCharacter} from './cast-registry.mjs';
 
@@ -9,6 +10,8 @@ export const defineStyxCharacter = (id, design) => registerCharacter(LOOKS,SHAPE
 const cast = new WeakMap();
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 const SKELETAL_ONLY_LAYER = 30;
+const ATTACHMENT_ANCHORS = new Set(['head', 'leftHand', 'rightHand', 'leftFoot', 'rightFoot']);
+const propBindings = new WeakMap();
 
 function registry(scene) {
   if (!cast.has(scene)) cast.set(scene, new Set());
@@ -26,7 +29,7 @@ function record(scene, options) {
 
 export function createStyxActor(scene, person) {
   if (!Object.hasOwn(LOOKS,person.who)) throw new Error('Unknown Styx character: '+person.who);
-  const actor = record(scene,{person});
+  const actor = record(scene,{person,attachments:new Map()});
   return {
     state: person,
     get object() { return actor.slot; },
@@ -35,7 +38,25 @@ export function createStyxActor(scene, person) {
       if (!anchor) throw new Error('Styx anchor unavailable: '+name);
       return anchor.getWorldPosition(target);
     },
-    dispose() { actor.slot.removeFromParent(); registry(scene).delete(actor); },
+    attachProp(name, prop) {
+      if (!ATTACHMENT_ANCHORS.has(name)) throw new RangeError('Unknown Styx attachment anchor: '+name);
+      if (!prop?.isObject3D) throw new TypeError('Styx props must be Three.js objects');
+      propBindings.get(prop)?.();
+      const detach = () => {
+        if (propBindings.get(prop)!==detach) return;
+        propBindings.delete(prop);
+        actor.attachments.delete(prop);
+        prop.removeFromParent();
+      };
+      actor.attachments.set(prop,name);
+      propBindings.set(prop,detach);
+      return detach;
+    },
+    dispose() {
+      for (const prop of actor.attachments.keys()) propBindings.get(prop)();
+      actor.slot.removeFromParent();
+      registry(scene).delete(actor);
+    },
   };
 }
 
@@ -105,12 +126,13 @@ export function updateStyxCharacters(scene, camera, seconds, tod='day', mood=0) 
   const actors=cast.get(scene);
   if (!actors?.size) return;
   camera.layers.enable(3);
-  setFaceLight(tod,mood,new THREE.Vector3(...LOOK_LIGHT[tod].sunOff));
+  setFaceLight(tod,mood,getStyxFaceKey(scene) ?? new THREE.Vector3(...LOOK_LIGHT[tod].sunOff));
   const frame=Math.round(seconds*30), cameraPosition=camera.getWorldPosition(new THREE.Vector3());
   const diagnostics = new URLSearchParams(globalThis.location?.search).has("styxdebug") ? [] : null;
   for (const actor of actors) {
     let scale=1, overridePose;
     const {legacy, person, slot, cache}=actor;
+    let renderPerson=person;
     if (legacy) {
       legacy.root.traverse(hideMesh);
       slot.visible=legacy.root.visible;
@@ -126,6 +148,9 @@ export function updateStyxCharacters(scene, camera, seconds, tod='day', mood=0) 
       person.act='idle';
       scale=rootScale.x*1.21;
       overridePose=(pose, view)=>projectBones(legacy,pose,view);
+    } else {
+      if (person.staging) renderPerson={...person,p:placeStyxRoot(person.p,person.staging)};
+      if (person.hands) overridePose=pose=>applyStyxHands(pose,person.hands);
     }
     if (!slot.parent) scene.add(slot);
     let poseSnapshot;
@@ -133,11 +158,14 @@ export function updateStyxCharacters(scene, camera, seconds, tod='day', mood=0) 
       overridePose?.(pose,view);
       poseSnapshot={view,pose};
     } : overridePose;
-    const visual=withCardTree(cache,()=>Character({c:person,f:frame,cam:cameraPosition,vel:actor.velocity,overridePose:poseInput,scale}));
+    const visual=withCardTree(cache,()=>Character({c:renderPerson,f:frame,cam:cameraPosition,vel:actor.velocity,overridePose:poseInput,scale}));
     if (diagnostics) diagnostics.push({who:person.who,p:person.p,meshes:cache.meshes.length,inView:slot.visible,pose:poseSnapshot});
     if (visual.parent!==slot) {
       slot.clear();
       slot.add(visual);
+    }
+    for (const [prop,name] of actor.attachments ?? []) {
+      visual.getObjectByName(name).add(prop);
     }
   }
   if (diagnostics) console.info("Styx cast",JSON.stringify(diagnostics));

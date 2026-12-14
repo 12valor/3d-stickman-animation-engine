@@ -8,7 +8,7 @@ function createEpisodeCast(episode) {
   const role = (name, base, color, spread) => ({
     id: `${episode}-${name}`,
     base,
-    look: {main:`hsl(${color}, 46%, 46%)`,accent:`hsl(${(color+44)%360}, 52%, 52%)`},
+    look: {bigArms:false,main:`hsl(${color}, 46%, 46%)`,accent:`hsl(${(color+44)%360}, 52%, 52%)`},
     shape: {w:1 + spread*.005},
   });
   return {
