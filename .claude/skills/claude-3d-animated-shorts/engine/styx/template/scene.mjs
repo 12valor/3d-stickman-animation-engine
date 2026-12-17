@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import {createStyxActor,defineStyxCharacter} from '/styx/characters.mjs';
 import {makeStyxEffects} from '/styx/effects.mjs';
 import {makeEpisodePost} from '/post.js';
-import {addStyxLighting} from '/styx/lighting.mjs';
+import {addStyxLighting,applyHdriEnvironment,configureShadowLight} from '/styx/lighting.mjs';
 import {createSkyDome,createSwayingTree} from '/styx/environment.mjs';
+import {seatStyxActor} from '/styx/styx-motion.mjs';
 
 const query=new URLSearchParams(location.search);
 const width=Number(query.get('w'))||540, height=Number(query.get('h'))||960;
@@ -12,18 +13,25 @@ renderer.setSize(width,height);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFShadowMap;
 document.body.appendChild(renderer.domElement);
+
 const scene=new THREE.Scene();
 scene.background=new THREE.Color('#8cbed2');
 const camera=new THREE.PerspectiveCamera(34,width/height,.04,70);
-const {sun}=addStyxLighting(scene);
-sun.castShadow=true;
-sun.shadow.mapSize.set(1024,1024);
-sun.shadow.normalBias=.02;
+const {sun,sky}=addStyxLighting(scene,'day',{shadows:true});
+configureShadowLight(sun,{mapSize:2048,extent:10});
+sun.position.set(11,12,10);
+sun.intensity=3.2;
+sky.intensity=0.62;
+
 const plan=await fetch('./plan.json').then(r=>{
   if(!r.ok) throw new Error('Episode plan could not be loaded');
   return r.json();
 });
 const opening=plan.assets.environments.find(asset=>asset.id===plan.shots[0]?.environment);
+if(opening?.hdri){
+  await applyHdriEnvironment(renderer,scene,new URL(opening.hdri,import.meta.url));
+}
+
 let animateSet=()=>{};
 if(opening?.path?.toLowerCase().endsWith('.glb')){
   const {loadStyxSet}=await import('/styx/set-model.mjs');
@@ -32,33 +40,44 @@ if(opening?.path?.toLowerCase().endsWith('.glb')){
   for(const clip of animations)mixer.clipAction(clip).play();
   animateSet=seconds=>mixer.setTime(seconds);
 }else{
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(45,45),new THREE.MeshLambertMaterial({color:'#c2a57d'}));
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(45,45),new THREE.MeshStandardMaterial({color:'#c2a57d',roughness:0.88}));
   floor.rotation.x=-Math.PI/2;
   floor.receiveShadow=true;
   scene.add(floor);
-  const sky=createSkyDome(scene,{radius:55,cloudCount:5,birdCount:2});
+  const skyDome=createSkyDome(scene,{radius:55,cloudCount:5,birdCount:2});
   const trees=[createSwayingTree(scene,-1.5,-3.1),createSwayingTree(scene,2.2,-4.4,{seed:6})];
   animateSet=seconds=>{
-    sky.update(seconds);
+    skyDome.update(seconds);
     for(const tree of trees)tree.update(seconds);
   };
 }
-const block=new THREE.Mesh(new THREE.BoxGeometry(.34,.72,.36),new THREE.MeshLambertMaterial({color:'#bf573c'}));
-block.position.set(.61,.36,-.2);
+
+// Bench seat & demonstration prop with grounded contact shadows
+const benchSeat=new THREE.Mesh(new THREE.BoxGeometry(.95,.44,.42),new THREE.MeshStandardMaterial({color:'#8b5d3b',roughness:0.78}));
+benchSeat.position.set(.92,.22,-.62);
+benchSeat.castShadow=true;
+benchSeat.receiveShadow=true;
+scene.add(benchSeat);
+
+const block=new THREE.Mesh(new THREE.BoxGeometry(.34,.72,.36),new THREE.MeshStandardMaterial({color:'#bf573c',roughness:0.72}));
+block.position.set(.18,.36,-.2);
 block.castShadow=true;
 block.receiveShadow=true;
 scene.add(block);
+
 const castResponse=await fetch('./cast.json');
 if (!castResponse.ok) throw new Error('Episode cast could not be loaded');
 const {lead,support}=await castResponse.json();
-const engineer=createStyxActor(scene,{who:defineStyxCharacter(lead.id,lead),p:[-.42,0,0],expr:'proud',act:'present'});
-const witness=createStyxActor(scene,{who:defineStyxCharacter(support.id,support),p:[.92,0,-.56],expr:'worried',act:'think'});
-const staging={floorY:0,radius:.15,obstacles:[{minX:.44,maxX:.78,minZ:-.38,maxZ:-.02}]};
+const engineer=createStyxActor(scene,{who:defineStyxCharacter(lead.id,lead),p:[-.56,0,0],expr:'proud',act:'present'});
+const seatedPos=seatStyxActor({x:.92,z:-.62,seatY:.44},{scale:support.look?.scale ?? 1,clearance:.24,facingYaw:0});
+const witness=createStyxActor(scene,{who:defineStyxCharacter(support.id,support),p:seatedPos,sit:true,expr:'worried',act:'think'});
+const staging={floorY:0,radius:.15,obstacles:[{minX:.01,maxX:.35,minZ:-.38,maxZ:-.02}]};
 engineer.state.staging=staging;
-witness.state.staging=staging;
-witness.state.gaze=[.61,.7,-.2];
+witness.state.gaze=[.18,.7,-.2];
+
 const effects=makeStyxEffects(scene);
-const post=makeEpisodePost(renderer,scene,camera);
+// Physically lit Styx characters enabled by default, no vignette, restrained bloom
+const post=makeEpisodePost(renderer,scene,camera,{vignette:false,litCharacters:true,bloom:0.05});
 
 window.DUR=plan.duration;
 window.frame=seconds=>{
@@ -73,7 +92,7 @@ window.frame=seconds=>{
   witness.state.act=frame<20?'think':'shrug';
   witness.state.expr=frame<20?'worried':'surprised';
   witness.state.lf=frame<20?frame:frame-20;
-  effects.update(frame,{burst:{frame:20,origin:[.61,.72,-.2]},flow:{frame:46,end:119,origin:[.52,.54,-.04]}});
+  effects.update(frame,{burst:{frame:20,origin:[.18,.72,-.2]},flow:{frame:46,end:119,origin:[.12,.54,-.04]}});
   post.render(seconds);
   return renderer.domElement.toDataURL('image/jpeg',.94);
 };

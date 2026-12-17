@@ -5,7 +5,7 @@ description: Make vertical (9:16) animated story Shorts with Styx camera-facing 
 
 # Claude 3D Animated Shorts
 
-The workflow comes from mromidev/claude-animated-shorts (see `upstream-2d/SKILL-2d.md`). Use the local Three.js renderer and the Styx scene created by `engine/production/new-episode.cjs`. Use original stories, staging and performances suited to the brief.
+Follow the shared cross-agent standards in [PRODUCTION_STANDARDS.md](../../../PRODUCTION_STANDARDS.md). The workflow extends `mromidev/claude-animated-shorts` (see `upstream-2d/SKILL-2d.md`) on the local Three.js + Blender GLB renderer and the Styx scene created by `engine/production/new-episode.cjs`. Use original stories, real 3D architecture, lit character shading, and performances suited to the brief.
 
 ## Choose a workflow
 
@@ -44,7 +44,9 @@ Use the [Styx performance and set handoff](references/production-workflow.md#sty
 
 Use `createStyxActor(scene, {who, p, act, expr, lf, gaze})` from `/styx/characters.mjs`. Use cast.json to design a lead for each story. Register each design with defineStyxCharacter and choose a Styx base to retain the rig, materials, and facial animation. Change the actor’s `state` at the current frame to direct acting, expressions and gaze. `getAnchor` returns world coordinates for `head`, `leftHand`, `rightHand`, `leftFoot` or `rightFoot` after posing.
 
-Use `makeEpisodePost` for the shared grade, outline, ambient occlusion, focus and bloom pipeline. Use `makeStyxEffects` for procedural wind and debris. Set effect time by frame, and align the origin with the relevant hand, prop, or point of impact. The generated episode scene demonstrates both systems.
+Use `makeEpisodePost(renderer, scene, camera, { litCharacters: true, vignette: false, bloom: 0.05 })` for physically lit, shadow-casting & shadow-receiving Styx characters (preserving pure white stickman faces with realistic lit vs shadowed sides), ambient occlusion, focus, and restrained bloom. Use `applyHdriEnvironment` and `configureShadowLight` from `/styx/lighting.mjs`, `loadStyxSet` and `loadStyxProp` from `/styx/set-model.mjs`, `seatStyxActor` from `/styx/styx-motion.mjs`, and `makeStyxEffects` for procedural wind and debris. Set `{ litCharacters: false }` only when an older scene requires legacy unlit Styx cards.
+
+Browser-research real architectural references and download commercially usable CC0/CC-BY 3D models, HDRIs, and PBR textures (Poly Haven, Kenney, Quaternius, ambientCG, OpenGameArt, downloadable Sketchfab) without bypassing logins or paywalls. Record every external asset in `<episode>/assets-manifest.json` and validate/generate `ASSET_SOURCES.md` via `engine/production/assets-manifest.cjs`. Separate wall, frame, door, and decal planes (`>= 0.05 m`) in Blender to avoid Z-fighting.
 
 Migrated scenes use the old clips for pose and prop anchors. Author new scenes with Styx actors. Use the viewer or short preview renders to inspect the cast from several angles.
 
@@ -86,11 +88,9 @@ Set DOF per shot with `post.bokeh.uniforms.focus/aperture`. Check stills at the 
 
 - Use supplied narration or record it locally if available. Use the optional ElevenLabs tool `tools/tts.mjs` only when credentials are configured and its voice and language suit the brief. `tools/fit.py` takes `voice_raw.mp3` and `timing_raw.json` from the working directory. Pass the actual target duration and review the resulting speech and timing.
 - If voice is optional and unavailable, use timed text with the action and deliver a caption-led cut. If voice is required, keep the caption-led cut as a preview and label the missing narration. Time spoken words from the actual take. For a silent cut, time text to readable visual beats.
-- Use one caption layer. Render it in the scene, or composite `cap/overlay.mov` from `tools/captions.py` when the project uses its `timing.json` input. Check spelling, glyph coverage and phone readability. Keep text away from faces, key props and Shorts controls.
-- If the brief calls for sound, cue a few meaningful effects to visible actions, leave room for pauses and keep music and ambience below narration. Use original or licensed audio and keep credits with the episode.
-- Give each featured effect a cause, a contact frame and a decay. For example, a splash follows water contact, throws droplets along arcs and leaves ripples. Layer the splash transient with a quieter water tail. Bridge edits with shared ambience or a short sound that leads into the next shot. Keep the voice clear and save the strongest impact for the payoff.
-- Use the supplied sound bank in every new short with audio unless the brief calls for a different treatment. Choose the clips that fit the action. Use `woosh` for a fast move or reveal, `ding` for a discovery or confirmation, `shine` for a glint or payoff, and `pop` for a quick appearance or comic beat. Place the accent at the visible event or let the leading sound build into it. Space out repeats, duck under dialogue, and keep room for natural Foley. In a custom episode mixer, import the same source clips and cue them on the shared timeline.
-- Run `engine/production/render-production.cjs` for a planned episode. Keep one Chrome render job active at a time. For a standard Shorts export, use 1080 × 1920 at 30 fps unless the brief calls for different settings. Use the original `render.cjs` command with timestamps to sample individual stills.
+- **Captions / subtitles are configurable:** When requested, use one caption layer (rendered in-scene via `drawCaption` with optional `fixedBottom: true`, or composited via `tools/captions.py`), keeping text phone-safe and clear of faces and UI. When the brief specifies **no subtitles / no captions**, leave `tracks.captions: []` and render zero text overlays.
+- **Audio & SFX modes are configurable:** Run `engine/production/audio.py` with `--no-music` (omit music), `--minimal-sfx` (strip repetitive ambience, crowd chatter, applause, and footstep clutter while keeping meaningful story cues), `--no-sfx` (voiceover only), or `--hard-cut-frame <N>` (clean digital silence after a dramatic cliffhanger cut). Equivalent settings can also live under `plan.audio` (`music`, `sfx`, `sfxMode`, `hardCutFrame`).
+- Run `engine/production/render-production.cjs` for a planned episode. Keep one Chrome render job active at a time. Pass `--prune-cache` on final export to clean stale `.frame-cache` folders automatically. For a standard Shorts export, use 1080 × 1920 at 30 fps unless the brief calls for different settings. Use the original `render.cjs` command with timestamps to sample individual stills.
 
 On Windows, follow the project README's PowerShell render command. Use `engine/render.cjs` for stills and video so its headless Chrome launch requests the high-performance GPU for WebGL. On this laptop, that selects the NVIDIA RTX 3050. FFmpeg encodes the resulting frames on the CPU with `libx264`.
 

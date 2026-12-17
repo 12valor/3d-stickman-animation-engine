@@ -61,3 +61,21 @@ export function placeStyxRoot([x, y, z], { floorY = y, radius = 0, obstacles = [
   }
   return best;
 }
+
+/**
+ * Compute a collision-free seated root [x, y, z] for a Styx character on a chair, bench, or wheelchair.
+ * Aligns the seated hip plane (seatHip * scale) to seat.seatY and shifts the card plane forward
+ * along facingYaw by `clearance` meters so backrests do not slice through the torso.
+ */
+export function seatStyxActor(seat, {
+  scale = 1,
+  clearance = 0.14,
+  seatHip = 0.5,
+  facingYaw = 0,
+} = {}) {
+  const x = (seat?.x ?? 0) + Math.sin(facingYaw) * clearance;
+  const z = (seat?.z ?? 0) + Math.cos(facingYaw) * clearance;
+  const seatY = seat?.seatY ?? 0.45;
+  const y = Number((seatY - seatHip * scale).toFixed(4));
+  return [Number(x.toFixed(4)), y, Number(z.toFixed(4))];
+}

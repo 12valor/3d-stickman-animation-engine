@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { applyStyxHands, placeStyxRoot, poseAngles, viewFor, styxExpression } from './styx-motion.mjs';
+import { applyStyxHands, placeStyxRoot, poseAngles, seatStyxActor, viewFor, styxExpression } from './styx-motion.mjs';
 
 test('projected limb angles match right, mirrored left, and folded bone directions', () => {
   const a = poseAngles([0, 1], [1, 1], [1, 0], 1);
@@ -42,4 +42,9 @@ test('grounds a root and selects a clear position between overlapping bounds', (
   assert.deepEqual(placeStyxRoot(root, staging), [0,.55,1.25]);
   assert.deepEqual(placeStyxRoot([2, 1, 0], staging), [2,.55,0]);
   assert.deepEqual(root, [0,-3,.75]);
+});
+
+test('computes collision-free seated root aligned to seat height and backrest clearance', () => {
+  assert.deepEqual(seatStyxActor({ x: 1.5, z: -1.45, seatY: 0.45 }, { scale: 0.9, clearance: 0.14, facingYaw: Math.PI }), [1.5, 0, -1.59]);
+  assert.deepEqual(seatStyxActor({ x: -3.65, z: 0.42, seatY: 0.48 }, { scale: 0.88, clearance: 0.25, facingYaw: 0 }), [-3.65, 0.04, 0.67]);
 });

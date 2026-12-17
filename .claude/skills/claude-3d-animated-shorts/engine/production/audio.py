@@ -30,6 +30,8 @@ PRESETS = {
     "ambience": (110, 1600, 77, .28, .97),
 }
 LAYERS = {"narration", "music", "ambience", "foley", "object", "movement", "impact", "tension", "reveal", "comedy"}
+MINIMAL_SKIP_LAYERS = {"ambience", "movement"}
+MINIMAL_SKIP_PRESETS = {"ambience", "footstep"}
 
 
 def read_audio(path):
@@ -62,11 +64,20 @@ def merge(target, source, start, limit, gain):
         target[start:start + length] += source[:length] * gain
 
 
-def mix_plan(plan, directory, voice_path=None, *, include_music=True):
+def mix_plan(plan, directory, voice_path=None, *, include_music=True, sfx_mode="full", hard_cut_frame=None):
     fps = plan["fps"]
     length = round(plan["duration"] * RATE)
     voice, bed = np.zeros((length, 2)), np.zeros((length, 2))
     bank_clips = {}
+    audio_cfg = plan.get("audio") if isinstance(plan.get("audio"), dict) else {}
+    if audio_cfg.get("music") is False:
+        include_music = False
+    if sfx_mode == "full" and isinstance(audio_cfg.get("sfxMode"), str):
+        sfx_mode = audio_cfg["sfxMode"]
+    if audio_cfg.get("sfx") is False:
+        sfx_mode = "none"
+    if hard_cut_frame is None and isinstance(audio_cfg.get("hardCutFrame"), int):
+        hard_cut_frame = audio_cfg["hardCutFrame"]
     if voice_path:
         merge(voice, read_audio(voice_path), 0, length, .90)
     for index, cue in enumerate(plan["tracks"]["audio"]):
@@ -77,6 +88,12 @@ def mix_plan(plan, directory, voice_path=None, *, include_music=True):
             continue
         if voice_path and layer == "narration":
             continue
+        if layer not in {"narration", "music"}:
+            if sfx_mode == "none":
+                continue
+            if sfx_mode == "minimal" and not cue.get("essential", False):
+                if layer in MINIMAL_SKIP_LAYERS or cue.get("preset") in MINIMAL_SKIP_PRESETS:
+                    continue
         start, stop = (round(cue[edge] * RATE / fps) for edge in ("start", "end"))
         if not 0 <= start < stop <= length:
             raise ValueError(f"Audio cue {cue.get('id', index)} is outside the production")
@@ -100,7 +117,14 @@ def mix_plan(plan, directory, voice_path=None, *, include_music=True):
         merge(voice if layer == "narration" else bed, clip, start, stop - start, gain)
     rms = signal.sosfilt(signal.butter(1, 6, fs=RATE, output="sos"), np.mean(voice ** 2, axis=1))
     duck = np.clip(np.sqrt(rms.clip(0)) / .12, 0, 1)
-    return voice + bed * (1 - .63 * duck[:, None])
+    mixed = voice + bed * (1 - .63 * duck[:, None])
+    if hard_cut_frame is not None:
+        cut = max(0, min(length, round(hard_cut_frame * RATE / fps)))
+        tail = min(cut, round(RATE * .008))
+        if tail > 1:
+            mixed[cut - tail:cut] *= np.linspace(1, 0, tail)[:, None]
+        mixed[cut:] = 0.0
+    return mixed
 
 
 def main():
@@ -109,15 +133,39 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--voice", type=Path, help="Narration aligned to the plan from time zero")
     parser.add_argument("--no-music", action="store_true", help="Keep narration, ambience, and effects while omitting music cues")
+    parser.add_argument("--minimal-sfx", action="store_true", help="Omit ambience/footstep/movement clutter and retain only meaningful story cues")
+    parser.add_argument("--no-sfx", action="store_true", help="Omit all sound effects (narration and optional music only)")
+    parser.add_argument("--hard-cut-frame", type=int, default=None, help="Mute all audio cleanly at the given frame boundary")
     args = parser.parse_args()
     plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
-    mix = mix_plan(plan, args.plan.parent, args.voice, include_music=not args.no_music).astype("<f4")
+    sfx_mode = "none" if args.no_sfx else ("minimal" if args.minimal_sfx else "full")
+    mix = mix_plan(
+        plan, args.plan.parent, args.voice,
+        include_music=not args.no_music,
+        sfx_mode=sfx_mode,
+        hard_cut_frame=args.hard_cut_frame,
+    ).astype("<f4")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-",
          "-af", "loudnorm=I=-15:TP=-1.6:LRA=7", "-ar", str(RATE), "-c:a", "pcm_s24le", str(args.output)],
         input=mix.tobytes(), check=True,
     )
+    cut_frame = args.hard_cut_frame if args.hard_cut_frame is not None else (
+        plan.get("audio", {}).get("hardCutFrame") if isinstance(plan.get("audio"), dict) else None
+    )
+    if cut_frame is not None:
+        raw = read_audio(args.output).copy()
+        cut = max(0, min(len(raw), round(cut_frame * RATE / plan["fps"])))
+        tail = min(cut, round(RATE * .008))
+        if tail > 1:
+            raw[cut - tail:cut] *= np.linspace(1, 0, tail)[:, None]
+        raw[cut:] = 0.0
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-",
+             "-ar", str(RATE), "-c:a", "pcm_s24le", str(args.output)],
+            input=raw.astype("<f4").tobytes(), check=True,
+        )
 
 
 if __name__ == "__main__":

@@ -146,3 +146,27 @@ test('word-outline mode draws a single active word and leaves alignment gaps emp
   drawCaption(ctx, cue, 7, options);
   assert.deepEqual(draws, [['tap.', '#ffffff']]);
 });
+
+test('fixed bottom captions ignore collision and upper cues and wrap upward', () => {
+  const positions = [];
+  const ctx = {
+    save() {}, restore() {},
+    measureText(text) { return { width: text.length * 10 }; },
+    strokeText() {},
+    fillText(text, x, y, width) { positions.push({ text, x, y, width }); },
+  };
+  for (const [width, height] of [[288, 512], [360, 640], [1080, 1920]]) {
+    const options = { width, height, fixedBottom: true, avoid: { x: 0, y: 0.6, width: 1, height: 0.4 } };
+    const cue = { start: 0, end: 5, text: 'One line', placement: 'upper' };
+    drawCaption(ctx, cue, 2, options);
+    assert.deepEqual(positions.splice(0), [{ text: 'One line', x: width / 2 - 40, y: height * 0.76, width: 80 }]);
+    const words = ['W'.repeat(120), 'Last row'].map(text => ({ text, start: 0, end: 5 }));
+    drawCaption(ctx, { ...cue, words }, 2, options);
+    const [top, bottom] = positions.splice(0);
+    assert.ok(top.y < bottom.y);
+    assert.equal(top.width, width * 0.75);
+    assert.equal(top.x, width * 0.125);
+    assert.equal(bottom.x + bottom.width / 2, width / 2);
+    assert.equal(bottom.y, height * 0.76);
+  }
+});

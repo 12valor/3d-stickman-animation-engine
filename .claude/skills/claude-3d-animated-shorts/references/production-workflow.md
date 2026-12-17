@@ -31,10 +31,10 @@ The plan uses inclusive start frames and exclusive end frames. Use the [timeline
 
 - Use the native Styx limb and hand cards in every shot, including background performers. For new stickman characters set `bigArms: false`. Set `actor.state.hands` to an object with optional `left` and `right` fields using `relaxed`, `grip`, `open`, `point`, or `thumb`. The engine keeps the pose preset on an unspecified side. Rest the off-hand naturally and reserve raised gestures for a visible action.
 - Keep props in the Three.js depth pass. Use `actor.attachProp('rightHand', prop)` with the model origin at the grip, and use its returned detach function at the handoff. Author the reach, contact, shift of weight, and release. Check the fingers, handle, sleeves, and prop from the final camera around those frames.
-- Give each actor a consistent height and an explicit support surface for the shot. For grounded shots set `actor.state.staging = {floorY, radius, obstacles}` with X/Z bounds `{minX,maxX,minZ,maxZ}` in world coordinates. That clears the actor's root against the authored bounds. Review arms, clothes, handheld props, and the path between key poses separately. Compare adult characters on the same footing plane. Stage swaddled infants in a supported cradle, bassinet, or caregiver hold, and check the supporting hands and head support from the final camera.
-- Author substantial settings as editable Blender geometry and export self-contained GLBs. Keep the GLBs in the episode's `scene` folder and declare paths relative to the plan. The starter loads a GLB named in its opening environment's `path` field. For multiple locations call `loadStyxSet` from `/styx/set-model.mjs` per set and activate the relevant model and authored animation at the shot boundary. Stage background movement such as cloth, crowds, and foliage on the episode clock so seeking reproduces the same composition.
-- Use the set's key and fill to give the native face cards soft directional falloff. `addStyxLighting` binds its sun to the Styx face shader. For a custom directional key, call `setStyxFaceKey(scene, light)` from `/styx/lighting.mjs`. Check face shading in bright and dim setups before the full render.
-- Use the supplied narration as the timing reference and cue Foley to the visible contacts. For narration and sound effects only, put score cues on the `music` layer and run the shared mixer with `--no-music`. Keep room tone and action cues on their own layers. Review each shot for the intended action and continuity, with consecutive frames around grips, handoffs, furniture, and infant support. Record which bounds and frames were checked.
+- Give each actor a consistent height and an explicit support surface for the shot. For grounded shots set `actor.state.staging = {floorY, radius, obstacles}` with X/Z bounds `{minX,maxX,minZ,maxZ}` in world coordinates. For seated shots (chairs, benches, wheelchairs), compute collision-free root coordinates with `seatStyxActor({x, z, seatY}, {scale, clearance, facingYaw})` from `/styx/styx-motion.mjs`, prefer armless/wide-clearance foreground seats, and frame toward the open front of the seat so backrests never intersect character cards.
+- Author substantial settings in Blender using real licensed CC0/CC-BY architectural assets and PBR textures (Poly Haven, Kenney, Quaternius, ambientCG), separate wall/door/frame planes cleanly (`>= 0.05 m`) to eliminate Z-fighting, and export self-contained GLBs into the episode's `scene` folder. Track every third-party asset in `<episode>/assets-manifest.json` and run `engine/production/assets-manifest.cjs` to verify commercial licenses and generate `ASSET_SOURCES.md`. Load sets with `loadStyxSet` and standalone props with `loadStyxProp` from `/styx/set-model.mjs`.
+- Enable physically lit, shadow-responsive Styx characters with `makeEpisodePost(renderer, scene, camera, {litCharacters: true, vignette: false, bloom: 0.05})`, `configureShadowLight(sun)` and optional `applyHdriEnvironment(renderer, scene, hdrUrl)` from `/styx/lighting.mjs`. Check bright illuminated sides, shadowed opposite sides, cast shadows, and sun-to-shade transitions before the full render.
+- Use the supplied narration as the timing reference and cue Foley to visible contacts. Configure audio modes per brief via `engine/production/audio.py` (`--no-music`, `--minimal-sfx`, `--no-sfx`, `--hard-cut-frame <N>`) or `plan.audio`. Keep captions optional (`tracks.captions: []` when no subtitles are requested). Review each preview `.shots.jpg` contact sheet and key frames around grips, seats, furniture, and transitions before final export.
 
 ## Commands on Windows
 
@@ -57,14 +57,16 @@ node "$engine/production/plan.cjs" "$episode/scene/story.json"
 # Verify the production timeline and declared assets.
 node $runner $plan --validate
 
+# Verify third-party asset licenses and generate ASSET_SOURCES.md.
+node "$engine/production/assets-manifest.cjs" "$episode/assets-manifest.json"
+
 # Build a mix using the episode's frame cues and aligned narration.
-python "$engine/production/audio.py" $plan $mix --voice "$episode/narration-aligned.wav"
+# Optional flags: --no-music, --minimal-sfx, --no-sfx, --hard-cut-frame <N>
+python "$engine/production/audio.py" $plan $mix --voice "$episode/narration-aligned.wav" --no-music --minimal-sfx
 
-# Append --no-music for a narration and sound effects cut.
-
-# Full running animatic and final.
+# Full running animatic and final (use --prune-cache on final to clean stale frame caches).
 node $runner $plan "$episode/renders/preview.mp4" --preview --audio $mix
-node $runner $plan "$episode/renders/final.mp4" --audio $mix
+node $runner $plan "$episode/renders/final.mp4" --audio $mix --prune-cache
 
 # Regenerate just this shot at preview resolution, using its plan ID.
 node $runner $plan "$episode/renders/preview.mp4" --preview --shots opening --audio $mix
@@ -72,8 +74,8 @@ node $runner $plan "$episode/renders/preview.mp4" --preview --shots opening --au
 # Rerun a standalone verification.
 node "$engine/production/qa.cjs" $plan "$episode/renders/final.mp4"
 
-# Run the module regressions.
-node --test "$engine/production/production.test.mjs" "$engine/production/acting.test.mjs" "$engine/production/render-utils.test.cjs" "$engine/production/workspace.test.cjs"
+# Run all engine unit tests.
+node --test "$engine/production/production.test.mjs" "$engine/production/acting.test.mjs" "$engine/production/assets.test.mjs" "$engine/production/render-utils.test.cjs" "$engine/production/workspace.test.cjs" "$engine/styx/styx-motion.test.mjs" "$engine/styx/cast-registry.test.mjs" "$engine/styx/effect-motion.test.mjs" "$engine/styx/environment.test.mjs"
 ```
 
 For an existing episode, point `$episode` at its folder and skip the creation command. Set `page` in your plan to the HTML file relative to the plan. Keep the entry page and its JS and visual assets in the `scene` folder. Set the import map to load Three.js from `/node_modules/three` and import the shared rig and production modules from `/stickrig.js` and `/production/`. The local renderer mounts the episode source directory under `/__episode__/`. The audio mixer resolves file-backed cues relative to the plan. Use original or licensed recordings and record their provenance. For a silent episode, omit the audio arguments.

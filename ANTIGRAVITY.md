@@ -9,7 +9,7 @@ git clone https://github.com/12valor/3d-stickman-animation-engine.git
 cd 3d-stickman-animation-engine
 ```
 
-Antigravity discovers the skill at `.agents/skills/3d-stickman-animation-engine/SKILL.md`. In the Antigravity App or CLI, you can invoke it with `/3d-stickman-animation-engine`. In the IDE, check the agent panel’s **Customizations** menu for the skill. [Antigravity skill documentation](https://antigravity.google/docs/skills/)
+Antigravity discovers workspace skills from `.agents/skills/3d-stickman-animation-engine/SKILL.md` and `.agents/skills.json` (which also registers `.claude/skills/claude-3d-animated-shorts`), and follows the shared rules in [PRODUCTION_STANDARDS.md](PRODUCTION_STANDARDS.md) and [AGENTS.md](AGENTS.md). In the Antigravity App or CLI, you can invoke `/3d-stickman-animation-engine` or `/claude-3d-animated-shorts`. In the IDE, check the agent panel’s **Customizations** menu for the skills. [Antigravity skill documentation](https://antigravity.google/docs/skills/)
 
 ## 2. Install the local render dependencies
 
@@ -51,7 +51,7 @@ $env:CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 Test-Path -LiteralPath $env:CHROME
 
 node "$engine/production/render-production.cjs" --hardware
-node --test "$engine/production/production.test.mjs" "$engine/production/acting.test.mjs" "$engine/production/render-utils.test.cjs" "$engine/production/workspace.test.cjs"
+node --test "$engine/production/production.test.mjs" "$engine/production/acting.test.mjs" "$engine/production/assets.test.mjs" "$engine/production/render-utils.test.cjs" "$engine/production/workspace.test.cjs" "$engine/styx/styx-motion.test.mjs" "$engine/styx/cast-registry.test.mjs" "$engine/styx/effect-motion.test.mjs" "$engine/styx/environment.test.mjs"
 
 $env:XQ = '&viewer=1&skit=1'
 node "$engine/render.cjs" antigravity-smoke.mp4 270 480 12

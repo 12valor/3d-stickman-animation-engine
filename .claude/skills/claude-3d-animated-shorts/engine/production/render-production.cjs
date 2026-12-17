@@ -29,15 +29,39 @@ function hardware() {
   }, null, 2));
 }
 
+function pruneCaches(cacheRoot, keep = 4) {
+  if (!fs.existsSync(cacheRoot)) return 0;
+  const dirs = fs.readdirSync(cacheRoot, { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(entry => {
+      const full = path.join(cacheRoot, entry.name);
+      return { full, mtime: fs.statSync(full).mtimeMs };
+    })
+    .sort((a, b) => b.mtime - a.mtime);
+  let removed = 0;
+  for (const stale of dirs.slice(Math.max(0, keep))) {
+    fs.rmSync(stale.full, { recursive: true, force: true });
+    removed++;
+  }
+  return removed;
+}
+
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
       preview: { type: 'boolean' }, quality: { type: 'string' },
       shots: { type: 'string' }, audio: { type: 'string' }, hardware: { type: 'boolean' }, validate: { type: 'boolean' },
+      'prune-cache': { type: 'boolean' }, 'keep-caches': { type: 'string' },
     },
   });
   if (values.hardware) return hardware();
+  if (values['prune-cache'] && !positionals.length) {
+    const keep = values['keep-caches'] !== undefined ? Number(values['keep-caches']) : 2;
+    const removed = pruneCaches(outsideRepository(path.join(productionHome(), '.frame-cache')), Number.isFinite(keep) ? keep : 2);
+    console.log(`Pruned ${removed} outdated frame cache(s)`);
+    return;
+  }
   const [planFile, output] = positionals.map(value => outsideRepository(value));
   if (!planFile || (!output && !values.validate) || positionals.length > 2) {
     throw new Error('Usage: node production/render-production.cjs plan.json output.mp4 [--preview] [--quality draft|standard|master] [--shots id,id] [--audio mix.wav]');
@@ -110,6 +134,11 @@ async function main() {
       '-frames:v', '1', output + '.shots.jpg']);
     console.log(`${output} · ${report.decodedFrames} frames · ${report.duration}s`);
     for (const warning of report.warnings) console.warn(warning);
+    if (values['prune-cache']) {
+      const keep = values['keep-caches'] !== undefined ? Number(values['keep-caches']) : 2;
+      const removed = pruneCaches(outsideRepository(path.join(productionHome(), '.frame-cache')), Number.isFinite(keep) ? keep : 2);
+      if (removed) console.log(`Pruned ${removed} outdated frame cache(s)`);
+    }
   } finally {
     fs.rmSync(temporary, { force: true });
   }

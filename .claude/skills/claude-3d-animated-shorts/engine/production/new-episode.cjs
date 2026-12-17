@@ -10,10 +10,12 @@ try {
   const episode = outsideRepository(path.join(home, name));
   fs.mkdirSync(home, { recursive: true });
   fs.mkdirSync(episode);
-  for (const directory of ['scene', 'renders']) fs.mkdirSync(path.join(episode, directory));
+  for (const directory of ['scene', 'renders', 'assets']) fs.mkdirSync(path.join(episode, directory));
   const template = path.join(__dirname, '..', 'styx', 'template');
   fs.cpSync(template, path.join(episode, 'scene'), {recursive:true, force:false, errorOnExist:true});
   fs.writeFileSync(path.join(episode, 'scene', 'cast.json'), JSON.stringify(createEpisodeCast(name), null, 2) + '\n');
+  const manifest = { episode: name, assets: [] };
+  fs.writeFileSync(path.join(episode, 'assets-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   console.log(episode);
 } catch (error) {
   console.error(error.message);

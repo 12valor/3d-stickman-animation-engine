@@ -1,13 +1,15 @@
 ---
 name: 3d-stickman-animation-engine
-description: Create, revise, preview, and render local 3D animated shorts with the Styx character and effects pipeline, including narration, captions, character animation, camera, and sound.
+description: Create, revise, preview, and render local 3D animated shorts with physically lit Styx characters, real licensed 3D architectural environments, dynamic shadows, continuous camera moves, configurable audio/captions, and automated QA.
 ---
 
 # 3D Stickman Animation Engine
 
-Work from the repository root. For a new or revised animation, read the [Office Click production skill](../../../.claude/skills/claude-3d-animated-shorts/SKILL.md) and follow its timeline, preview, and export workflow. The [production guide](../../../.claude/skills/claude-3d-animated-shorts/references/production-workflow.md) gives exact render commands.
+Work from the repository root. Follow the shared, platform-independent [Production Standards](../../../PRODUCTION_STANDARDS.md), the [full production skill](../../../.claude/skills/claude-3d-animated-shorts/SKILL.md), and the [production workflow](../../../.claude/skills/claude-3d-animated-shorts/references/production-workflow.md).
 
-- For installation and the first render in Antigravity, follow the [Windows setup guide](../../../ANTIGRAVITY.md).
-- For an existing episode, locate its scene entry page, production plan, and narration or mix before editing. Preserve the user's source recording and prior exports.
-- For a new short, create an external workspace with `engine/production/new-episode.cjs` and use its Styx scene and plan. Keep episode code, narration, caches and renders outside the Git checkout. Keep acting, camera, effects, captions, and sound on the same frame timeline. Render a preview and verify the final MP4 before handing it over.
-- Follow the [Styx performance and set handoff](../../../.claude/skills/claude-3d-animated-shorts/references/production-workflow.md#styx-performance-and-set-handoff) for native hands in every scene, supported infant staging, height continuity, real prop contacts, Blender sets, and narration with Foley.
+- For installation, upgrading, and the first render in Antigravity on Windows, follow [ANTIGRAVITY.md](../../../ANTIGRAVITY.md) and [README.md](../../../README.md).
+- For a new short, create an external workspace with `node .claude/skills/claude-3d-animated-shorts/engine/production/new-episode.cjs <episode-name>`. Keep episode scenes, downloaded assets, narration, caches, and renders outside the Git checkout.
+- Use browser research to acquire commercially usable CC0/CC-BY 3D models, HDRIs, and PBR textures, track them in `assets-manifest.json`, and validate/generate `ASSET_SOURCES.md` via `engine/production/assets-manifest.cjs`.
+- Build genuine, non-overlapping 3D Blender sets (`loadStyxSet`, `loadStyxProp`) with physically lit, shadow-casting Styx characters (`litCharacters: true`, `applyHdriEnvironment`, `configureShadowLight`) and collision-free sitting (`seatStyxActor`).
+- Respect configurable audio and subtitle requirements (`--no-music`, `--minimal-sfx`, `--no-sfx`, `--hard-cut-frame`, optional captions).
+- Render a preview (`--preview`), visually inspect the `.shots.jpg` contact sheet and key frames, fix any glitches, export the final MP4 with `--prune-cache`, and verify via `ffprobe`.

@@ -46,7 +46,7 @@ export function buildCaptionCues(words, { fps, maxWords = 5, maxChars = 34, gapS
 }
 
 export function drawCaption(ctx, cue, frame, {
-  width, height, avoid, font = 'Inter, Arial, sans-serif', style = 'phrase',
+  width, height, avoid, fixedBottom = false, font = 'Inter, Arial, sans-serif', style = 'phrase',
 }) {
   if (!cue || frame < cue.start || frame >= cue.end) return;
   const singleWord = style === 'word-outline';
@@ -56,7 +56,7 @@ export function drawCaption(ctx, cue, frame, {
   const fontSize = Math.min(width * (singleWord ? 0.075 : 0.064), height * 0.055);
   const vertical = height > width;
   const safeWidth = width * (vertical ? 0.75 : 0.86);
-  const center = width * (vertical ? 0.46 : 0.5);
+  const center = width * (vertical && !fixedBottom ? 0.46 : 0.5);
   const lower = height * (vertical ? 0.76 : 0.84);
   const upper = height * (vertical ? 0.19 : 0.17);
   const lineHeight = fontSize * 1.18;
@@ -81,9 +81,10 @@ export function drawCaption(ctx, cue, frame, {
   const collides = (y) => avoid && left < (avoid.x + avoid.width) * width &&
     avoid.x * width < right && y + contentHeight / 2 > avoid.y * height &&
     y - contentHeight / 2 < (avoid.y + avoid.height) * height;
-  const preferred = cue.placement === 'upper' ? upper : lower;
+  const preferred = !fixedBottom && cue.placement === 'upper' ? upper : lower;
   const alternative = preferred === upper ? lower : upper;
-  const y = collides(preferred) && !collides(alternative) ? alternative : preferred;
+  const y = !fixedBottom && collides(preferred) && !collides(alternative) ? alternative : preferred;
+  const anchorRow = fixedBottom ? rows.length - 1 : (rows.length - 1) / 2;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.lineJoin = 'round';
@@ -91,7 +92,7 @@ export function drawCaption(ctx, cue, frame, {
   ctx.strokeStyle = '#161312';
   rows.forEach((row, index) => {
     let x = center - row.width / 2;
-    const baseline = y + (index - (rows.length - 1) / 2) * lineHeight;
+    const baseline = y + (index - anchorRow) * lineHeight;
     for (const { word, measured } of row.words) {
       ctx.fillStyle = !singleWord && word.emphasis && word.start <= frame && frame < word.end ? '#ffe984' : '#ffffff';
       ctx.strokeText(word.text, x, baseline, measured);

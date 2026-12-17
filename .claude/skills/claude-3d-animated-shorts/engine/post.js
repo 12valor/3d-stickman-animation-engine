@@ -6,7 +6,7 @@ import {AOPass, InkPass, LensBlur, GradeEffect as StyxGrade, ColourEffect, LOOK_
 import {updateStyxCharacters} from './styx/characters.mjs';
 import { EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, SMAAPreset, Effect, BlendFunction } from 'postprocessing';
 
-export function makePost({ renderer, scene, camera, W, H, RAYS_GLSL }) {
+export function makePost({ renderer, scene, camera, W, H, RAYS_GLSL, vignette = true, grain = .03, litCharacters = false }) {
   const exposure = renderer.toneMappingExposure;
   renderer.toneMapping = THREE.NoToneMapping;   // tone mapping happens in the grade effect (HDR buffer before it)
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
@@ -21,7 +21,11 @@ export function makePost({ renderer, scene, camera, W, H, RAYS_GLSL }) {
   lens.cInf = 0;
   const bloomE = new BloomEffect({mipmapBlur:true, intensity:LOOK_BLOOM.intensity,
     luminanceThreshold:LOOK_BLOOM.threshold, luminanceSmoothing:LOOK_BLOOM.smoothing, radius:LOOK_BLOOM.radius});
-  const styxGrade = new StyxGrade(LOOK_GRADE.day, .72);
+  const gradePreset = tod => {
+    const preset = LOOK_GRADE[tod];
+    return vignette ? preset : { ...preset, vig: [0, preset.vig[1]] };
+  };
+  const styxGrade = new StyxGrade(gradePreset('day'), .72);
   styxGrade.black = LOOK_BLACK;
   const colour = LOOK_COLOUR ? new ColourEffect(LOOK_COLOUR.day) : null;
   composer.addPass(ao);
@@ -30,9 +34,9 @@ export function makePost({ renderer, scene, camera, W, H, RAYS_GLSL }) {
   composer.addPass(lensPre);
   const lensMain = new EffectPass(camera,lens.main);
   composer.addPass(lensMain);
-  const U = new Map(Object.entries({ uTime: 0, uFade: 0, uExp: 1, uTeal: 0, uWarm: 0, uCon: 1, uSat: 1, uVig: 1, uLift: new THREE.Vector3(), uSun: new THREE.Vector2(0.5, 1.2), uRays: 0,
+  const U = new Map(Object.entries({ uTime: 0, uFade: 0, uExp: 1, uTeal: 0, uWarm: 0, uCon: 1, uSat: 1, uVig: 1, uGrain: grain, uLift: new THREE.Vector3(), uSun: new THREE.Vector2(0.5, 1.2), uRays: 0,
     uShTint: new THREE.Vector3(0.82, 0.98, 1.12), uMul: new THREE.Vector3(1, 1, 1), uRes: new THREE.Vector2(W, H) }).map(([k, v]) => [k, new THREE.Uniform(v)]));
-  const frag = `uniform float uTime, uFade, uExp, uTeal, uWarm, uCon, uSat, uVig, uRays; uniform vec3 uLift, uMul, uShTint; uniform vec2 uSun, uRes;
+  const frag = `uniform float uTime, uFade, uExp, uTeal, uWarm, uCon, uSat, uVig, uGrain, uRays; uniform vec3 uLift, uMul, uShTint; uniform vec2 uSun, uRes;
     vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
     vec3 toS(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0/2.4)) - 0.055, step(0.0031308, c)); }
     vec3 toL(vec3 c){ return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
@@ -46,7 +50,9 @@ export function makePost({ renderer, scene, camera, W, H, RAYS_GLSL }) {
       c = mix(c, c * uShTint, (1.0 - l) * uTeal); c = mix(c, c * vec3(1.14, 1.0, 0.82), l * uWarm);
       c = (c - 0.5) * uCon + 0.5; c = mix(vec3(dot(c, vec3(0.299,0.587,0.114))), c, uSat);
       float v = smoothstep(1.05, 0.3, length((uv - 0.5) * vec2(1.0, 1.25))); c *= mix(uVig, 1.0, v);
-      c = c * 0.95 * uMul + uLift; c += (h(uv * uRes + uTime * 60.0) - 0.5) * 0.03; c *= 1.0 - uFade;
+      c = c * 0.95 * uMul + uLift;
+      if (uGrain > 0.0) c += (h(uv * uRes + uTime * 60.0) - 0.5) * uGrain;
+      c *= 1.0 - uFade;
       outputColor = vec4(toL(clamp(c, 0.0, 1.0)), inputColor.a); }`;
   class GradeEffect extends Effect { constructor() { super('GradeEffect', frag, { blendFunction: BlendFunction.NORMAL, uniforms: U }); } }
   const gradeE = new GradeEffect();
@@ -81,10 +87,10 @@ export function makePost({ renderer, scene, camera, W, H, RAYS_GLSL }) {
       tunedShadows.add(light.shadow);
     });
     const tod=uniforms.uWarm.value>.17?'golden':'day';
-    updateStyxCharacters(scene,camera,seconds,tod,Math.min(.8,uniforms.uTeal.value*.45));
+    updateStyxCharacters(scene,camera,seconds,tod,Math.min(.8,uniforms.uTeal.value*.45),{litCharacters});
     noInkFallback(scene);
     if (colour && LOOK_COLOUR) colour.set(LOOK_COLOUR[tod]);
-    styxGrade.set(LOOK_GRADE[tod]);
+    styxGrade.set(gradePreset(tod));
     ao.set({focus:lens.focus});
     lens.cInf=focusEnabled?Math.min(14,aperture*520):0;
     lensPre.enabled=focusEnabled;
@@ -98,10 +104,14 @@ export function makePost({ renderer, scene, camera, W, H, RAYS_GLSL }) {
 }
 
 /** Existing episode entry points use this to keep their cameras and environment lighting. */
-export function makeEpisodePost(renderer,scene,camera) {
+export function makeEpisodePost(renderer,scene,camera,{vignette=true,grain,litCharacters=true,bloom}={}) {
   const size=renderer.getDrawingBufferSize(new THREE.Vector2());
-  const post=makePost({renderer,scene,camera,W:size.x,H:size.y});
-  post.grade.uniforms.uVig.value=.86;
+  const post=makePost({renderer,scene,camera,W:size.x,H:size.y,vignette,grain,litCharacters});
+  post.grade.uniforms.uVig.value=vignette ? .86 : 1;
   post.grade.uniforms.uSat.value=1.02;
+  if (Number.isFinite(bloom)) {
+    post.bloomPass.strength = bloom;
+    if (bloom <= 0.08) post.bloomPass.threshold = 1.45;
+  }
   return post;
 }
