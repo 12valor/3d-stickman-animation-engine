@@ -3,7 +3,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), { spaw
 const puppeteer = require('puppeteer-core');
 const { outsideRepository, productionHome, resolveRenderRequest } = require('./production/workspace.cjs');
 const [, , OUT = 'preview.mp4', w = '960', h = '540', fps = '24', ...stills] = process.argv;
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary' };
 const CHROME = process.env.CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(f => fs.existsSync(f));
 (async () => {
   const episode = process.env.EPISODE_ROOT && outsideRepository(process.env.EPISODE_ROOT);

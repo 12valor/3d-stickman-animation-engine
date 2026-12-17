@@ -3,31 +3,62 @@ import {createStyxActor,defineStyxCharacter} from '/styx/characters.mjs';
 import {makeStyxEffects} from '/styx/effects.mjs';
 import {makeEpisodePost} from '/post.js';
 import {addStyxLighting} from '/styx/lighting.mjs';
+import {createSkyDome,createSwayingTree} from '/styx/environment.mjs';
 
 const query=new URLSearchParams(location.search);
 const width=Number(query.get('w'))||540, height=Number(query.get('h'))||960;
 const renderer=new THREE.WebGLRenderer({preserveDrawingBuffer:true,antialias:true,powerPreference:'high-performance'});
 renderer.setSize(width,height);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFShadowMap;
 document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();
 scene.background=new THREE.Color('#8cbed2');
 const camera=new THREE.PerspectiveCamera(34,width/height,.04,70);
-addStyxLighting(scene);
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(45,45),new THREE.MeshLambertMaterial({color:'#c2a57d'}));
-floor.rotation.x=-Math.PI/2;
-scene.add(floor);
+const {sun}=addStyxLighting(scene);
+sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.normalBias=.02;
+const plan=await fetch('./plan.json').then(r=>{
+  if(!r.ok) throw new Error('Episode plan could not be loaded');
+  return r.json();
+});
+const opening=plan.assets.environments.find(asset=>asset.id===plan.shots[0]?.environment);
+let animateSet=()=>{};
+if(opening?.path?.toLowerCase().endsWith('.glb')){
+  const {loadStyxSet}=await import('/styx/set-model.mjs');
+  const {root,animations}=await loadStyxSet(scene,new URL(opening.path,import.meta.url));
+  const mixer=new THREE.AnimationMixer(root);
+  for(const clip of animations)mixer.clipAction(clip).play();
+  animateSet=seconds=>mixer.setTime(seconds);
+}else{
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(45,45),new THREE.MeshLambertMaterial({color:'#c2a57d'}));
+  floor.rotation.x=-Math.PI/2;
+  floor.receiveShadow=true;
+  scene.add(floor);
+  const sky=createSkyDome(scene,{radius:55,cloudCount:5,birdCount:2});
+  const trees=[createSwayingTree(scene,-1.5,-3.1),createSwayingTree(scene,2.2,-4.4,{seed:6})];
+  animateSet=seconds=>{
+    sky.update(seconds);
+    for(const tree of trees)tree.update(seconds);
+  };
+}
 const block=new THREE.Mesh(new THREE.BoxGeometry(.34,.72,.36),new THREE.MeshLambertMaterial({color:'#bf573c'}));
 block.position.set(.61,.36,-.2);
+block.castShadow=true;
+block.receiveShadow=true;
 scene.add(block);
 const castResponse=await fetch('./cast.json');
 if (!castResponse.ok) throw new Error('Episode cast could not be loaded');
 const {lead,support}=await castResponse.json();
 const engineer=createStyxActor(scene,{who:defineStyxCharacter(lead.id,lead),p:[-.42,0,0],expr:'proud',act:'present'});
 const witness=createStyxActor(scene,{who:defineStyxCharacter(support.id,support),p:[.92,0,-.56],expr:'worried',act:'think'});
+const staging={floorY:0,radius:.15,obstacles:[{minX:.44,maxX:.78,minZ:-.38,maxZ:-.02}]};
+engineer.state.staging=staging;
+witness.state.staging=staging;
 witness.state.gaze=[.61,.7,-.2];
 const effects=makeStyxEffects(scene);
 const post=makeEpisodePost(renderer,scene,camera);
-const plan=await fetch('./plan.json').then(r=>r.json());
 
 window.DUR=plan.duration;
 window.frame=seconds=>{
@@ -35,7 +66,9 @@ window.frame=seconds=>{
   const angle=.04+seconds*.12;
   camera.position.set(Math.sin(angle)*5.75,1.75,Math.cos(angle)*5.75);
   camera.lookAt(.22,.71,0);
+  animateSet(seconds);
   engineer.state.act=frame<20?'present':'cheer';
+  engineer.state.hands={right:frame<20?'point':'open'};
   engineer.state.lf=frame<20?frame:frame-20;
   witness.state.act=frame<20?'think':'shrug';
   witness.state.expr=frame<20?'worried':'surprised';

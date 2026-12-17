@@ -62,7 +62,7 @@ def merge(target, source, start, limit, gain):
         target[start:start + length] += source[:length] * gain
 
 
-def mix_plan(plan, directory, voice_path=None):
+def mix_plan(plan, directory, voice_path=None, *, include_music=True):
     fps = plan["fps"]
     length = round(plan["duration"] * RATE)
     voice, bed = np.zeros((length, 2)), np.zeros((length, 2))
@@ -73,6 +73,8 @@ def mix_plan(plan, directory, voice_path=None):
         layer = cue.get("layer", "foley")
         if layer not in LAYERS:
             raise ValueError(f"Unknown audio layer {layer}")
+        if layer == "music" and not include_music:
+            continue
         if voice_path and layer == "narration":
             continue
         start, stop = (round(cue[edge] * RATE / fps) for edge in ("start", "end"))
@@ -106,9 +108,10 @@ def main():
     parser.add_argument("plan", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--voice", type=Path, help="Narration aligned to the plan from time zero")
+    parser.add_argument("--no-music", action="store_true", help="Keep narration, ambience, and effects while omitting music cues")
     args = parser.parse_args()
     plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
-    mix = mix_plan(plan, args.plan.parent, args.voice).astype("<f4")
+    mix = mix_plan(plan, args.plan.parent, args.voice, include_music=not args.no_music).astype("<f4")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-",
