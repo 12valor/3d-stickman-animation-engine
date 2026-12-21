@@ -2,6 +2,8 @@
 
 # SUNDIN NIYO LANG YUNG TUTORIAL KO SA GIEOTUTORIALS.SITE
 
+# HINDI PWEDE SA MOBILE
+
 # 3D Stickman Animation Engine
 
 Create vertical (9:16) or custom-aspect 3D animated shorts with physically lit Styx characters, real licensed 3D architectural environments (Three.js + Blender GLB), continuous 3D camera movement, configurable sound design, and automated QA. Watch [Office Click](office-click.mp4), the included silent demo.
